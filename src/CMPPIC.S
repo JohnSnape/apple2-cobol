@@ -39,6 +39,7 @@
 * ---- PICPARS: TOKBUF/TOKLEN -> the descriptor ---
 PICPARS LDA #0
  STA PCNT
+ STA PCNTH
  STA PDEC
  STA PSEENV
  STA PISNUM
@@ -65,7 +66,18 @@ PP1 LDX PIX
  JMP PP1
 
 * ---- PPDONE: decide what it is ------------------
-PPDONE LDA PISEDT
+* Only text may pass 255 positions (DECISIONS
+* 8.20): an edited mask stops at 39 and a number at
+* fourteen digits, so either one past 255 is still
+* error 33, as before.
+PPDONE LDA PCNTH
+ BEQ PPD0
+ LDA PISEDT
+ BNE PPD33
+ LDA PISALF
+ BNE PPD0
+PPD33 JMP PPRBIG
+PPD0 LDA PISEDT
  BEQ PPD1
  LDA #TEDIT
  STA DTYP
@@ -80,7 +92,9 @@ PPD1 LDA PISALF
  STA DTYP
  LDA PCNT
  STA DLENV
- LDA #0
+* text has no decimals, so the decimals byte holds
+* the length's HIGH byte (DECISIONS 8.20)
+ LDA PCNTH
  STA DDECV
  RTS
 PPD2 LDA PISNUM
@@ -278,57 +292,96 @@ EDCHRS DFB $5A,$2A,$24,$2B,$2D,$2C,$2E,$2F,$42,$30,$00
 * would make every alphanumeric item one byte too
 * long - which nothing would catch until two fields
 * overlapped in a record.
+* n is sixteen bits (DECISIONS 8.20): X(1024) is the
+* most.  Past 102 another digit would make it 1,030
+* or more, so that is refused here; 1,025 to 1,029
+* get as far as PPINC, which refuses them there.
+* The two errors are too far for a branch from the
+* loop, so it branches to these.
+PPRB9 JMP PPRBAD
+PPRB33 JMP PPRBIG
 PPREP INC PIX
- LDA #0
- STA PREPN
+ STZ PREPN
+ STZ PREPNH
 PPR1 LDX PIX
  CPX TOKLEN
- BCS PPRBAD
+ BCS PPRB9
  LDA TOKBUF,X
  CMP #$29
  BEQ PPR3
  JSR PPDIG
- BCC PPRBAD
+ BCC PPRB9
+ LDA PREPNH
+ BNE PPRB33
  LDA PREPN
- CMP #26
- BCS PPRBIG
- ASL
+ CMP #103
+ BCS PPRB33
+* n = n*10: n*2 kept in PRT/PRTH, n*8 added to it
+ ASL PREPN
+ ROL PREPNH
+ LDA PREPN
  STA PRT
- ASL
- ASL
+ LDA PREPNH
+ STA PRTH
+ ASL PREPN
+ ROL PREPNH
+ ASL PREPN
+ ROL PREPNH
  CLC
+ LDA PREPN
  ADC PRT
  STA PREPN
+ LDA PREPNH
+ ADC PRTH
+ STA PREPNH
  LDX PIX
  LDA TOKBUF,X
  AND #$0F
  CLC
  ADC PREPN
- BCS PPRBIG
  STA PREPN
- INC PIX
+ BCC PPR2
+ INC PREPNH
+PPR2 INC PIX
  JMP PPR1
+* n-1 more: count n down, then stop at 1
 PPR3 INC PIX
+PPR4 LDA PREPN
+ ORA PREPNH
+ BEQ PPRX
  LDA PREPN
+ BNE PPR5
+ DEC PREPNH
+PPR5 DEC PREPN
+ LDA PREPN
+ ORA PREPNH
  BEQ PPRX
- DEC PREPN
- BEQ PPRX
-PPR4 LDA PLAST
+ LDA PLAST
  JSR PPONE
- DEC PREPN
- BNE PPR4
+ LDA CMPERR
+ BNE PPRX
+ JMP PPR4
 PPRX RTS
 PPRBAD LDA #9
  STA CMPERR
  RTS
 * ---- PPINC: one more position, and no more than
-* 255 of them.  The count is a byte, and X(300) was
-* an X(44) without a word (FIXLIST A10).
+* 1,024 of them (DECISIONS 8.20; 255 until
+* 2026-11-25, when the count was a byte and X(300)
+* had been an X(44) without a word, FIXLIST A10).
 * The scan stops too: PIX goes to the end, or the
 * digits still to come were read as picture
 * characters and error 9 replaced this one.
 PPINC INC PCNT
- BNE PPIX
+ BNE PPI1
+ INC PCNTH
+* over 1,024 is a high byte past 4, or 4 and more
+PPI1 LDA PCNTH
+ CMP #4
+ BCC PPIX
+ BNE PPRBIG
+ LDA PCNT
+ BEQ PPIX
 PPRBIG LDA #33
  STA CMPERR
  LDA TOKLEN

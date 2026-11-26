@@ -199,7 +199,60 @@ DOQRY LDA #<QRYNAME
 * never finished does not fail loudly - every data
 * name is simply unknown - so pass two must not be
 * reached after pass one has said no.
-DOCMP LDA #<CMP1NAM
+*
+* NOTHING IN THE EDITOR?  THEN ASK FOR A FILE (the
+* user, 2026-11-25 - DECISIONS 8.22).  Until now an
+* empty editor got "EDIT first" and the menu back.
+* Now the menu asks for the program by name, as RUN
+* does, and EDIT is loaded to read it in: the third
+* door, LOWBASE+6, which opens the file into aux
+* and publishes SRCXFR exactly as leaving the editor
+* does, then hands back without the editor.  C=1
+* from it is ESC or a file that could not be read -
+* it has said which - and the menu comes back.
+* SRCOK reads only SRCXFR, which SYSBOOT clears, so
+* a fresh boot always asks: nothing left in memory
+* by an earlier session is ever compiled.
+DOCMP JSR SRCOK
+ BCC DCM2
+ LDA #<SCMP
+ STA STRPTR
+ LDA #>SCMP
+ STA STRPTR+1
+ JSR MNAME
+ BCS DCX
+* a bare name means NAME.COB, as in EDIT's Open
+ LDA #<FNBUF1
+ STA FNAMP
+ LDA #>FNBUF1
+ STA FNAMP+1
+ LDA #$47
+ LDX #0
+ JSR SETSFX
+ LDA #<EDTNAME
+ LDX #>EDTNAME
+ LDY #EDPGS
+ JSR LDLOW
+ BCS DCER
+ JSR LOWBASE+6
+ BCS DCX
+* A program read in for COMPILE is not in the
+* editor, so it is not kept as if it were: once it
+* is compiled the next COMPILE asks again, rather
+* than quietly building the same file a second time
+* from memory.
+* CONCLR first: the editor's screen never went
+* through the console, so the console's shadow of
+* it is stale, and the compiler's messages start
+* low enough there to scroll - which repaints the
+* screen from that shadow (garbage, seen
+* 2026-11-25).  Blanking both together starts the
+* compiler at the top of a clean screen.
+ JSR CONCLR
+ JSR DCM2
+ STZ SRCSIG
+ RTS
+DCM2 LDA #<CMP1NAM
  LDX #>CMP1NAM
  LDY #CMPPGS
  JSR RUNLOW
@@ -210,6 +263,42 @@ DOCMP LDA #<CMP1NAM
  LDY #CMPPGS
  JMP RUNLOW
 DCX RTS
+DCER JMP DFER
+
+* --- SRCOK: is there a program to compile? -------
+* C=0 when SRCXFR carries EDIT's "SR" and at least
+* one line.  EDIT publishes no lines for a program
+* that is one blank line (EDPUB), so leaving an
+* empty editor counts as nothing.
+SRCOK LDA SRCSIG
+ CMP #$53
+ BNE SRCNO
+ LDA SRCSIG+1
+ CMP #$52
+ BNE SRCNO
+ LDA SRCLIN
+ ORA SRCLIN+1
+ BEQ SRCNO
+ CLC
+ RTS
+SRCNO SEC
+ RTS
+
+* --- MNAME: ask STRPTR's question under the menu -
+* RUN and COMPILE both ask here: row 20, at the
+* menu's column.  UPROMPT's row and column are put
+* back for the Utilities screen; neither LDA nor
+* STA touches the carry UNAME hands back.
+MNAME LDA #20
+ STA UPROW
+ LDA #MCOL
+ STA UPCOL
+ JSR UNAME
+ LDA #14
+ STA UPROW
+ LDA #1
+ STA UPCOL
+ RTS
 
 DORPT LDA #<RPTNAME
  LDX #>RPTNAME
@@ -241,15 +330,7 @@ DORUN LDA #<SRUN
  STA STRPTR
  LDA #>SRUN
  STA STRPTR+1
- LDA #20
- STA UPROW
- LDA #MCOL
- STA UPCOL
- JSR UNAME
- LDA #14
- STA UPROW
- LDA #1
- STA UPCOL
+ JSR MNAME
  BCS DRX
 * DORUN2: the name is in FNBUF1 - typed, or the
 * turnkey name (TKRUN)
@@ -481,6 +562,8 @@ SBADN DFB 19
  ASC 'Bad file name (key)'
 SRUN DFB 18
  ASC 'Program to run?   '
+SCMP DFB 22
+ ASC 'Program to compile?   '
 
 * --- ProDOS pathnames (length-prefixed) ---
 * Spelled as explicit bytes rather than ASC: Merlin

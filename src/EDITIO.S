@@ -432,7 +432,8 @@ DOPEN LDA #<MOPEN
  BCC DOP0
  JMP DOP9
 DOP0 JSR ENAME
- JSR EOPENF
+* EDCOMP comes in here, FNBUF1 already built
+DOP0A JSR EOPENF
  BCC DOP0B
  JMP DOPER
 DOP0B LDA #0
@@ -513,6 +514,9 @@ DOP6 LDA OLINE
  STA LDIRTY
  JSR EDSTAL
  JSR ESETNM
+* the file was read to its end: EDCOMP tests this
+ LDA #1
+ STA EOPOK
  LDA OFULL
  BEQ DOP7
  LDA #<MFULL
@@ -521,6 +525,38 @@ DOP6 LDA OLINE
 DOP7 JMP EDFULL
 DOPER JSR EDERR
 DOP9 JMP EDFULL
+
+* ---- EDCOMP: the $6006 entry -------------------
+* COMPILE with nothing in the editor (the user,
+* 2026-11-25 - DECISIONS 8.22).  The menu has asked
+* for the name and left it in FNBUF1 with its .COB
+* suffix; this reads that file into aux with the
+* editor's own Open, publishes SRCXFR the way
+* leaving the editor does, and returns.  The editor
+* itself never runs: no key is read here.
+* out: C=0 a program is published, C=1 nothing is
+* (the file was not there, or a disk fault - EDERR
+* has said so and waited for a key - or it would
+* not fit, and MFULL has said that).
+* A PROGRAM THAT DID NOT FIT IS NOT COMPILED.  The
+* editor keeps the lines that fit so they can be
+* saved; compiling them would report errors in a
+* program that is not the one on the disk.
+* An empty file is published as no lines (EDPUB),
+* so COMPILE1 says the program is empty.
+EDCOMP STZ VIEWMO
+ JSR EDINIT
+ STZ EOPOK
+ JSR DOP0A
+ LDA EOPOK
+ BEQ ECPN
+ LDA OFULL
+ BNE ECPN
+ JSR EDPUB
+ CLC
+ RTS
+ECPN SEC
+ RTS
 
 * ---- OGETB: the next staged byte -> A -----------
 * Masked to seven bits, so a file written in high

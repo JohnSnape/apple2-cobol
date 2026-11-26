@@ -54,6 +54,8 @@ SGLEN DS 2
 OLINE DS 2
 OCOL DFB 0
 OFULL DFB 0
+* 1 once an Open has read its file through - EDCOMP
+EOPOK DFB 0
 OPP DS 2
 OREM DS 2
 * NAMBUF and ETMPNB too - EDHIGH in EDIT.S

@@ -1,0 +1,56 @@
+ IDENTIFICATION DIVISION.
+ PROGRAM-ID. BIG3.
+* 2026-11-25, DECISIONS 8.20: status 39.  LEN.DAT is
+* written with 100-byte records, then opened by a
+* second SELECT that says 120 - the record lengths
+* differ, so OPEN says 39 and the file stays shut.
+* The first SELECT still opens it.
+* Expected: W 00 / O2 39 / O1 00 / R1 00 ONE / DONE
+* (leaves LEN.DAT - cp2 delete it)
+ ENVIRONMENT DIVISION.
+ INPUT-OUTPUT SECTION.
+ FILE-CONTROL.
+     SELECT F1 ASSIGN TO "LEN.DAT"
+         ORGANIZATION IS RELATIVE
+         ACCESS MODE IS DYNAMIC
+         RELATIVE KEY IS K1
+         FILE STATUS IS S1.
+     SELECT F2 ASSIGN TO "LEN.DAT"
+         ORGANIZATION IS RELATIVE
+         ACCESS MODE IS DYNAMIC
+         RELATIVE KEY IS K2
+         FILE STATUS IS S2.
+ DATA DIVISION.
+ FILE SECTION.
+ FD  F1.
+ 01  R1 PIC X(100).
+ FD  F2.
+ 01  R2 PIC X(120).
+ WORKING-STORAGE SECTION.
+ 01  K1 PIC 9(4).
+ 01  S1 PIC XX.
+ 01  K2 PIC 9(4).
+ 01  S2 PIC XX.
+ 01  R1S PIC X(3).
+ PROCEDURE DIVISION.
+ MAIN.
+     OPEN OUTPUT F1.
+     MOVE 1 TO K1.
+     MOVE "ONE" TO R1.
+     WRITE R1 INVALID KEY DISPLAY "BAD WRITE"
+     END-WRITE.
+     DISPLAY "W " S1.
+     CLOSE F1.
+     OPEN INPUT F2.
+     DISPLAY "O2 " S2.
+     OPEN INPUT F1.
+     DISPLAY "O1 " S1.
+     MOVE 1 TO K1.
+     MOVE SPACES TO R1.
+     READ F1 INVALID KEY DISPLAY "BAD READ"
+     END-READ.
+     MOVE R1 TO R1S.
+     DISPLAY "R1 " S1 " " R1S.
+     CLOSE F1.
+     DISPLAY "DONE".
+     STOP RUN.

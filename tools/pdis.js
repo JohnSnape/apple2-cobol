@@ -20,7 +20,7 @@ const OPS = {
   0x10: ['MOVA', 'WW'], 0x11: ['MOVN', 'WW'], 0x12: ['MOVE', 'WW'], 0x13: ['MOVG', 'WW'],
   0x14: ['MOVL', 'WL'], 0x15: ['MOVF', 'WB'], 0x16: ['INIT', 'W'],
   0x30: ['ADDP', 'WWB'], 0x32: ['SUBP', 'WWB'], 0x34: ['MULP', 'WWB'], 0x36: ['DIVP', 'WWB'],
-  0x50: ['PUSHD', 'W'], 0x51: ['PUSHL', 'L'], 0x52: ['POPD', 'W'], 0x18: ['SUBS', 'BWWBB'], 0x58: ['POPDR', 'W'],
+  0x50: ['PUSHD', 'W'], 0x51: ['PUSHL', 'L'], 0x52: ['POPD', 'W'], 0x18: ['SUBS', 'BWWBB'], 0x19: ['SUBSW', 'BWWWW'], 0x58: ['POPDR', 'W'],
   0x53: ['EADD', ''], 0x54: ['ESUB', ''], 0x55: ['EMUL', ''], 0x56: ['EDIV', ''], 0x57: ['ENEG', ''],
   0x60: ['CMPN', 'WW'], 0x61: ['CMPA', 'WW'], 0x62: ['CLASS', 'WBL'],
   0x63: ['BRA', 'T'], 0x64: ['BEQ', 'T'], 0x65: ['BNE', 'T'], 0x66: ['BLT', 'T'], 0x67: ['BGT', 'T'],

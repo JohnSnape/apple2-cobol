@@ -253,13 +253,17 @@ EMDF LDA #2
  SEC
  RTS
 
-* ---- EMDLEN: patch item EMIT's length to A ------
+* ---- EMDLEN: patch item EMIT's length to A/X ----
 * A group's length is not known when its descriptor
 * is written - it is the sum of everything
 * subordinate, and none of that has been read yet.
 * So the descriptor goes out with a length of zero
 * and this puts the measurement in afterwards.
+* A is the low byte, X the high: a group has no
+* decimals, so its decimals byte (+2) carries the
+* high byte (DECISIONS 8.20).
 EMDLEN STA EMSAV
+ STX EMSAVH
  LDA EMIT
  STA EMT
  LDA EMIT+1
@@ -280,6 +284,9 @@ EMDLEN STA EMSAV
  LDY #1
  LDA EMSAV
  STA (ZPT1),Y
+ INY
+ LDA EMSAVH
+ STA (ZPT1),Y
  RTS
 
 * ---- EMALLOC: give an item DLENV bytes ----------
@@ -287,16 +294,27 @@ EMDLEN STA EMSAV
 * nothing is ever aligned: a NUM8 cell is eight
 * bytes wherever it lands, and the interpreter
 * reaches it through an offset, not a pointer.
+* Text and groups carry their length's high byte in
+* DDECV (DECISIONS 8.20); every other type keeps
+* real decimals there, so it counts only for those.
 EMALLOC LDA DSEG
  STA DOFFV
  LDA DSEG+1
  STA DOFFV+1
+ LDX #0
+ LDA DTYP
+ CMP #TALPHA
+ BEQ EMAL1
+ CMP #TGROUP
+ BNE EMAL2
+EMAL1 LDX DDECV
+EMAL2 STX EMSAVH
  CLC
  LDA DSEG
  ADC DLENV
  STA DSEG
  LDA DSEG+1
- ADC #0
+ ADC EMSAVH
  STA DSEG+1
  RTS
 

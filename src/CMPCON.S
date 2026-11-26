@@ -151,6 +151,11 @@ OMOVD EQU $17
 *   slot(b, bit 7 = the subscript is a number)
 *   item(w) subscript(w) count(b) stride(b)
 OSUBS EQU $18
+* $19 SUBSW: the same with count(w) stride(w), for
+* tables past 255 (DECISIONS 8.20, 2026-11-25).  The
+* compiler emits only this now; $18 stays in the VM
+* so objects compiled before still run.
+OSUBSW EQU $19
 OADDP EQU $30
 OSUBP EQU $32
 OMULP EQU $34

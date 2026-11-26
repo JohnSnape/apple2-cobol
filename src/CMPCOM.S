@@ -126,11 +126,27 @@ PPDNO CLC
 * for MOVN and not for MOVL, and this is where that
 * difference is paid for.
 *
+* ---- DDSCL: the described item's scale -> A -----
+* DDECV is the scale for numbers and edited items,
+* but text and groups keep their length's HIGH byte
+* there (DECISIONS 8.20), which is no scale: 0.
+DDSCL LDA DTYP
+ CMP #TALPHA
+ BEQ DDSC0
+ CMP #TGROUP
+ BEQ DDSC0
+ LDA DDECV
+ RTS
+DDSC0 LDA #0
+ RTS
+
 * VALUE 123.45 into PIC S9(4)V99 is 12345 scale 2.
 * VALUE 123    into the same item is 12300, because
 * the fraction is padded, not because anybody said
 * so.
-DDVSCL LDA #0
+DDVSCL JSR DDSCL
+ STA VSSCL
+ LDA #0
  STA VSNEG
  STA VSI
  STA VSN
@@ -169,7 +185,7 @@ DVS3 INC VSI
  JMP DVS1
 * pad or trim the fraction to the item's scale
 DVS4 LDA VSFRAC
- CMP DDECV
+ CMP VSSCL
  BCC DVS5
  BEQ DVS7
 * too many fraction digits: drop from the right

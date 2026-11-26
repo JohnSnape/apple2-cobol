@@ -831,3 +831,269 @@ same COBOL.SYSTEM as 8.17, and it had been tested.
   The test files were deleted afterwards, leaving the disk as deployed.
 - **Not run again:** the full regression (`suite.ps1`, `a26run.ps1`).
   The COBOL.OS suite ran the same sources overnight on 2026-11-24/25.
+
+### 8.20 Records and items up to 1,024 bytes **(user)**
+
+On 2026-11-25 the user chose this as the first thing to fix from the
+list of what's missing (FIXLIST B, "16-bit item lengths"). Today a
+record, a text item, a group item and a whole table are each capped at
+255 bytes (error 33, FIXLIST A10).
+
+A read-only survey of the tree on the same day found the limit in four
+places, and found the file layer already 16-bit:
+- **The limit is in:**
+  - the compiler's length arithmetic;
+  - the descriptor's one length byte (`DLEN`);
+  - the VM's loops that count with Y;
+  - the library's `MOVALP`, `CMPALP` and `FILLCH`, with their one-byte
+    `ALEN` and `BLEN`.
+- **Already 16-bit:** RECMAN's record length (`RFLEN`, the file's aux
+  type), its record position (16×16 into 24 bits), the `.DCT` and `.QRY`
+  formats, SCRINP and FORMAT's record total.
+
+**The user's four calls:**
+1. **The new limit is 1,024 bytes**, a fixed cap, for a record, a text
+   or group item, and a whole table. Error 33 says so.
+2. **VIEW and `QUERY ... OF` a file go to 1,024 too, now.** Today they
+   read a record whole into a 512-byte buffer and refuse anything
+   longer.
+3. **A record-length mismatch is status 39 at OPEN.** Today READ moves
+   the file's record length into the program's record area, so a file
+   with longer records than the program declares overruns memory. OPEN
+   now compares the file's record length with the program's and refuses
+   with "39", as standard COBOL does.
+4. **Tables are fully 16-bit:** an entry can be over 255 bytes, and
+   OCCURS can be over 255, within the 1,024 total. The user accepted
+   that the subscript instruction grows. Today OCCURS 300 silently
+   becomes 44; that becomes either right or an error.
+
+**My calls, for the build:**
+- **The high length byte goes in the descriptor's decimals byte (`DDEC`)
+  for text and group items.** They always write 0 there today, and every
+  run-time reader of `DDEC` acts on a numeric item. Descriptors stay 8
+  bytes, so nothing that multiplies by 8 changes, and old objects read
+  as before.
+  - Edited items (at most 39 bytes, and they use `DDEC`) and numeric
+    items (always 8) keep a one-byte length.
+  - The VM gets one type-aware "item length" routine. The compiler's
+    three `DDECV` readers that can see a text or group item get a type
+    guard.
+- **The library routines stay compatible.** `MOVALP`, `CMPALP` and
+  `FILLCH` keep their one-byte contract for every existing caller. A
+  16-bit length comes in through new high bytes that each caller sets,
+  or through new entry points; that is settled when it is built,
+  whichever costs the 22 bytes left in COBOL.LIB least.
+- **Old objects keep running if it costs little:** a new subscript
+  opcode beside `$18 SUBS`, rather than a changed `$18`.
+- **DISPLAY shows a long item whole**, wrapping as the console does.
+  **ACCEPT keeps its caps:** 127 on the console, and the screen for
+  `ACCEPT ... AT`.
+- **Both builds get it.** The COBOL.OS build carries the same sources.
+- **Testing:** new programs for long records, long groups, big tables,
+  status 39, VIEW and QUERY on long records; then the full regression,
+  on both builds. Deploying to `COBOL32.po` waits for the user's
+  go-ahead.
+
+**Built 2026-11-25:**
+- **Library:**
+  - `MOVALP`, `CMPALP` and `FILLCH` (BCD.S, on the aux card) walk a page at
+    a time with 16-bit ends.
+  - The new `ALENH`/`BLENH` (`$0E7E`/`$0E7F`) carry the high bytes, and
+    the routines zero them after use. So `SELECT2`, which never sets them,
+    keeps its one-byte lengths. COBOL.SYSTEM's cold start and `VFINIT`
+    clear them as well.
+  - BFILL with a length of 0 used to fill 256 bytes; it now fills
+    nothing.
+  - COBOL.LIB is unchanged in size, and the aux card grew 122 bytes.
+- **Compiler:**
+  - PICTURE counts and repeat counts are 16-bit, capped at 1,024. Only
+    text may pass 255.
+  - `DDNUM` is 16-bit, so OCCURS 300 and level 300 no longer wrap.
+  - A group's high byte goes into its descriptor (`EMDLEN` takes A/X).
+    `EMALLOC` adds the high byte for text and groups.
+  - The table list is 6 bytes an entry, and `DDTGRW` multiplies 16 × 16
+    with the 1,024 cap.
+  - Subscripts emit `$19 SUBSW`.
+  - `DDSCL` keeps a high byte from ever being read as a VALUE's scale.
+  - Error 33 now reads "ITEM OR RECORD OVER 1024 BYTES".
+- **VM:**
+  - `VLN1`/`VLN2` give an item's length, and every handler that used
+    `DLEN` goes through them.
+  - MOVE, compare, figurative fill and INITIALIZE pass 16-bit lengths.
+  - `VCLASS` gives `CLASS`, whose length is a byte in the full library,
+    255 bytes at a time.
+  - DISPLAY and the printer's blank test walk pages.
+  - ACCEPT and the ACCEPT FROM forms fill the rest of a long item through
+    `VSPRST`.
+  - `$19 SUBSW` multiplies by shift and add; `$18` still runs old objects.
+  - OPEN gives "39" when the record lengths differ.
+  - The VM has 686 bytes to spare.
+- **VIEW and `QUERY ... OF`** read a record into `RECBIG`, main text page 2
+  (`$0800`–`$0BFF`), which only FORMAT's preview ever shows. In SELECT.S
+  only constants changed, so COBOL.LIB is the same size.
+- **Not bumped:** the object version. Old objects run unchanged, and a new
+  object on an old VM stops at `$19` with "bad opcode".
+
+**Tested 2026-11-25** on `BIGREC.po`, a copy of `COBOL32.po` with this build
+(scratchpad `bigtest.ps1`):
+- **`big1.cob`:**
+  - a 1,000-byte record was written and read back, with fields at bytes
+    610 and 994 intact;
+  - 600-byte moves and compares were right, including one that differs
+    only at byte 501;
+  - a class test failing past byte 255 failed;
+  - a 1,024-byte item worked;
+  - a 300-byte group was displayed whole, over four lines.
+- **`big2.cob`:**
+  - `OCCURS 1000` was reached by a literal 1,000 and a data name of 999;
+  - entries of 310 bytes (a stride past 255) worked both ways;
+  - subscript 1,001 stopped the run, "Subscript out of range".
+- **`big3.cob`:** a second SELECT declaring 120 bytes for a 100-byte file
+  got "39"; the first opened and read it.
+- **`big4.cob`:** `QUERY ... OF` a file of 1,000-byte records, its fields at
+  600 and 900 (`LONG.DCT`, `LBAL.QRY`), gave the same two rows as
+  `qfile.cob`. VIEW of `LONG` showed all four records' fields.
+- **`e51`–`e53`:** `X(1024)` is accepted; `X(1025)`, a 1,030-byte group
+  and `OCCURS 300` of 4 bytes are each error 33 at the right line.
+- **The first run of big3 and big4 failed with "42":** the copy's root
+  directory was at 51 entries, the limit in 5.11 of COBOLOS's DECISIONS.
+  Three old test leftovers were deleted from the copy, and both then
+  passed.
+- **The COBOL.OS build passed the same tests**, on `BIGRECOS.po`, a copy
+  booted by our kernel (COBOLOS DECISIONS 6.19). Every run screen and VIEW
+  is pixel-identical to the ProDOS build's. The compile screens differ only
+  by the menu's item 9, as always.
+- **Still to run:** the full regression on both builds (about 3 hours each).
+  Deploying to `COBOL32.po` waits for the user.
+
+### 8.21 Text page 2 is switched on for a IIGS **(user)**
+
+On 2026-11-25 the system was tried in GSPemu, an Apple IIGS emulator (a
+GSport fork, ROM 03), booted from a copy of `COBOL32.po` with nothing
+changed. Menu, EDIT, both compiler passes, RUN and a relative file all
+worked. **FORMAT's SA-C preview did not:** the screen filled with
+inverse `@` instead of the generated code.
+
+**Why.** A IIGS shows the video memory in banks `$E0`/`$E1`, and only
+the parts of banks `$00`/`$01` that are *shadowed* reach it. Bit 5 of
+the shadow register `$C035` turns text page 2 shadowing off. A ROM 03
+sets it during boot: the Monitor read `$C035` as `$28`, where the
+emulator powers up at `$08`. So page 2 writes never reached the screen,
+and the preview showed whatever the video memory held. This is the real
+machine's behaviour, not the emulator's.
+
+**The user's call: fix it in COBOL.SYSTEM.** `GSPG2` (SYSBOOT.S) runs
+once at cold start, right after `CHK65`, while ProDOS still has the ROM
+in. It does `SEC`, `JSR $FE1F` (`GSID`), and only if the carry comes
+back clear - a IIGS - clears bit 5 of `$C035` (`GSSHAD`).
+
+**Turned down:**
+- **Touching `$C035` without asking first.** On a IIe every `$C03x`
+  access clicks the speaker. `$FE1F` is an `RTS` on a IIe and IIc, so
+  there the carry stays set and nothing else runs.
+- **Setting it in the emulator.** A real IIGS would still show garbage.
+- **Turning it on only around the preview.** One write at boot costs
+  18 bytes, and nothing else in the system depends on page 2 being
+  hidden. The compiler's use of page 2 as working memory (OBDESC) is
+  unaffected: shadowing only copies writes, it never changes what a
+  read returns.
+
+**Built 2026-11-25** with Merlin32: COBOL.SYSTEM 2,301 to 2,319 bytes
+(ends `$290F`, ceiling `$3000`); every other object byte-identical;
+`fwdref.js` clean. `XTOSYS`/`XTOWRK` at `$2013`/`$2016` are before the
+new code and unchanged.
+
+**Tested 2026-11-25 in GSPemu** on a scratch copy of `BIGREC.po` (which
+holds exactly the 8.20 build) with only COBOL.SYSTEM replaced: the SA-C
+preview of CUST shows its 15 lines of generated code, ESC returns to the
+form intact, and MEDIA compiles (816 bytes) and runs.
+
+**Not yet:** a Merlin 8 build; a run on the IIe in AppleWin (the IIe
+path is one `SEC`, one `JSR` to an `RTS` and one `BCS`); deploying to
+`COBOL32.po`, which waits for the user along with 8.20; and carrying the
+change into COBOL.OS's fork (`tools/forkdiff.sh up` there lists it).
+
+### 8.22 COMPILE asks for a file when the editor has nothing **(user)**
+
+**The user's call (2026-11-25):** if there is nothing in the editor, or
+its line count is 0, option 5 asks for a file name and compiles that
+file. The system must not rely on anything left in memory after a boot.
+
+**Before.** Option 5 compiled whatever EDIT had published in `SRCXFR`
+(`$1F20`). With nothing published it said `Nothing to compile - EDIT
+first` and went back to the menu. SYSBOOT already cleared the `SR`
+signature, so a fresh boot never compiled a program left in RAM by an
+earlier session. It now clears the line count as well.
+
+**Now.**
+- `SRCOK` (SYSMENU.S) asks whether `SRCXFR` has `SR` and at least one
+  line. If it does, the compile runs as before.
+- If not, `MNAME` asks `Program to compile?` under the menu, on the row
+  RUN uses (RUN now shares `MNAME`). ESC goes back to the menu. A bare
+  name gets `.COB` through `SETSFX`, as EDIT's Open does.
+- The menu loads EDIT and enters it at a third door, `LOWBASE+6`
+  (`EDCOMP`, EDITIO.S). `EDCOMP` runs `EDINIT`, then the editor's own
+  Open from `DOP0A` (after the prompt), then `EDPUB`. The editor's key
+  loop never runs. C=1 back means ESC, a file that could not be read
+  (`EDERR` has shown `Disk error $46 - press a key` or the like) or a
+  file too big for memory (`MFULL`); the menu comes back and nothing is
+  compiled. A partly loaded program is not compiled: its errors would
+  be about a program that is not the one on the disk.
+- `EOPOK` (EDITVAR.S) is set at the end of a successful Open, so
+  `EDCOMP` can tell success from failure.
+- **A program loaded by name is not kept.** After the compile the menu
+  clears `SRCSIG`, so the next option 5 asks again rather than quietly
+  recompiling the same file from memory.
+- **One blank line is no program.** The editor never holds fewer than
+  one line, so leaving it empty used to publish one line of spaces, and
+  option 5 then compiled it to error 6. `EDPUB` now publishes 0 lines
+  when the only line is all spaces, so option 5 asks for a file.
+- `COMPILE1`'s own check stays. What reaches it now is a file with no
+  lines, so its message became `The program is empty`.
+
+**Found while testing: a stale console shadow.** The compiler writes
+through the console (CONSOLE.S), which keeps a shadow of the 24 rows
+and repaints from it when it scrolls. The editor's screen never went
+through the console, so after `EDCOMP` the shadow was stale, the
+compiler's first message started low enough to scroll, and the screen
+filled with garbage. The menu now calls `CONCLR` before a by-name
+compile, which blanks screen and shadow together; the compiler's
+messages start at the top of a clean screen. The ordinary path (EDIT,
+ESC, 5) is unchanged: there the menu leaves the cursor high enough that
+a successful compile never scrolls. **Not checked:** whether a compile
+from that path that prints enough lines to scroll shows the same
+garbage. It would need more than three lines of compiler output under
+the menu.
+
+**Turned down:**
+- **Asking inside COMPILE1.** It would need a second copy of a file
+  reader. EDIT's Open already reads a program into aux correctly, line
+  by line across banks, and has been tested with every sample.
+- **Asking in the editor's own screen** (`Open?` on row 22). The menu
+  already asks RUN's question under itself, and this is the same kind
+  of question.
+- **Keeping a by-name program for the next compile.** It is not in the
+  editor, so by the user's rule the next compile asks.
+
+**Built 2026-11-25** with Merlin32, in both trees: COBOL.SYSTEM 2,319
+to 2,442 bytes (ProDOS build; 2,419 in COBOL.OS's); EDIT 10,092 to
+10,163 (ends `$87B3`, ceiling `$9800`); COMPILE1 8,936 to 8,925. Every
+other object is unchanged. `check.js` and `fwdref.js` report nothing
+new.
+
+**Tested 2026-11-25 in AppleWin, both builds**, on scratch copies of
+`BIGREC.po` with `EMPTY.COB` (0 bytes) added:
+- Option 5 after boot asks `Program to compile?`; ESC goes back.
+- `NOSUCH` gives `Disk error $46 - press a key`, then the menu.
+- `EMPTY` gives `The program is empty`.
+- `SKEL` compiles (`Compiled.  bytes: 16` on a clean screen), and the
+  next option 5 asks again. RUN `SKEL` prints `HELLO, WORLD`.
+- EDIT, ESC with nothing typed, then 5: asks.
+- EDIT, `⌥-O SKEL`, ESC, then 5: compiles without asking.
+
+The COBOL.OS screens match the ProDOS build's except the menu's item 9.
+
+**Not yet:** a Merlin 8 build; the full regression; deploying to
+`COBOL32.po`, which waits for the user along with 8.20 and 8.21.
+GETTING-STARTED/CH04.md still says option 5 answers `Nothing to compile
+- EDIT first`; that book is the user's to change.

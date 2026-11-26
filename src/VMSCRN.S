@@ -46,21 +46,33 @@ VDSPOS JSR VDEFP
  STA ZPT1+1
  LDA PICLEN
  STA VMT1
+ STZ VMT1+1
  JMP VDSOUT
+* A text or group item is shown whole, all 1,024
+* bytes if it has them, wrapping as the console
+* wraps (DECISIONS 8.20).  VMT1 is the count, high
+* byte and all; Y walks a page and ZPT1 moves on a
+* page when it wraps.
 VDS2 LDA VMO1
  STA ZPT1
  LDA VMO1+1
  STA ZPT1+1
- LDA VMD1+DLEN
+ JSR VLN1
  STA VMT1
+ STX VMT1+1
 VDSOUT LDY #0
-VDSO1 CPY VMT1
+VDSO1 LDA VMT1+1
+ BNE VDSO1A
+ CPY VMT1
  BCS VDSO2
- LDA (ZPT1),Y
+VDSO1A LDA (ZPT1),Y
  STY VMT2
  JSR VPUTC
  LDY VMT2
  INY
+ BNE VDSO1
+ INC ZPT1+1
+ DEC VMT1+1
  JMP VDSO1
 * DISP ends the line and DISPN does not.  One flag
 * is the whole difference, and it is what lets
@@ -184,23 +196,27 @@ VAF3 LDA DTBUF,Y
  BCC VAF3
 * VMTXT holds VMTLEN characters: into the item, as
 * text or through PICDEED as a number
+* The text goes in, then VSPRST spaces the rest of
+* the item, however long (DECISIONS 8.20).
 VAFT LDA VMD2+DTYPE
  CMP #TNUM
  BEQ VAF6
  JSR VACZ2
+ JSR VLC2
+ STA VMSPL
  LDY #0
-VAF4 CPY VMD2+DLEN
+VAF4 CPY VMSPL
  BCS VAF7
- LDA #$20
  CPY VMTLEN
  BCS VAF5
  LDA VMTXT,Y
-VAF5 STA (ZPT2),Y
+ STA (ZPT2),Y
  INY
  BNE VAF4
+VAF5 JSR VSPRST
+VAF7 JMP VMLOOP
 VAF6 LDY VMTLEN
  JMP VAC1T
-VAF7 JMP VMLOOP
 
 * $84 DISPN and $8A DISPLN: set the flag, fall in
 VDISPN LDA #1
@@ -312,12 +328,17 @@ VACCA JSR VATRC
  LDA VMD2+DTYPE
  CMP #TNUM
  BEQ VAA1
- LDA VMD2+DLEN
-* a file name: 64 at most.  The field is drawn its
+* a field over 255 bytes is typed in the screen's
+* 80 columns; VAC0 spaces the rest (DECISIONS 8.20)
+* A file name: 64 at most.  The field is drawn its
 * full width in inverse, so the operator sees the
 * room; DSACC has no beep (8.11 - the library had
 * no room for a second one)
- LDX VMFNX
+ JSR VLN2
+ CPX #0
+ BEQ VAAL
+ LDA #80
+VAAL LDX VMFNX
  BEQ VAA0
  CMP #65
  BCC VAA0
@@ -378,15 +399,21 @@ VACC JSR VOPD
 * (MEDIA, 2026-11-07).
  LDA VMD2+DTYPE
  CMP #TNUM
- BEQ VAC1
- JSR VACZ2
+ BNE VACT
+ JMP VAC1
+VACT JSR VACZ2
 * bit 7 of the length asks CONGETLN to fold letters
 * to capitals as they are typed - UPPERCASE ONLY,
 * the default.  So the length is held under 128: a
-* console ACCEPT takes 127 characters at most.
- LDA VMD2+DLEN
- BPL VACL1
- LDA #127
+* console ACCEPT takes 127 characters at most - an
+* item of 1,024 too, which has a high byte (DECISIONS
+* 8.20); VAC0 spaces the rest.
+ JSR VLN2
+ CPX #0
+ BNE VACL0
+ CMP #128
+ BCC VACL1
+VACL0 LDA #127
 VACL1 STA VMT2
 * A FILE NAME (DECISIONS 8.11, the user's request):
 * 64 characters at most - ProDOS's whole pathname -
@@ -417,18 +444,54 @@ VACL2 LDA VMCASE
 * back before the rest of it is filled with spaces,
 * which DSACC used to do
  JSR VACZ2
-VAC0 CPY VMD2+DLEN
- BCS VAC0X
- LDA #$20
- STA (ZPT2),Y
- INY
- BNE VAC0
-VAC0X JMP VMLOOP
+VAC0 JSR VSPRST
+ JMP VMLOOP
 VACZ2 LDA VMO2
  STA ZPT2
  LDA VMO2+1
  STA ZPT2+1
  RTS
+
+* ---- VSPRST: spaces from Y to item 2's end ------
+* in: ZPT2 -> item 2, Y = how much is already in.
+* FILLCH does the rest at any length (DECISIONS
+* 8.20), from ZPT2+Y for the item's length less Y.
+* A Y past the end - it cannot be, but a 255-byte
+* walk once wrapped - fills nothing.  ZPT2 moves.
+VSPRST STY VMSPY
+ JSR VLN2
+ SEC
+ SBC VMSPY
+ STA BLEN
+ TXA
+ SBC #0
+ STA BLENH
+ BCC VSPRX
+ CLC
+ LDA ZPT2
+ ADC VMSPY
+ STA ZPT2
+ BCC VSPR1
+ INC ZPT2+1
+VSPR1 LDA #$20
+ STA FILLC
+ JMP FILLCH
+VSPRX STZ BLENH
+ RTS
+
+* ---- VLC1 / VLC2: a length, but 255 at most -----
+* For the loops that only ever take a short piece of
+* an item: a path, the date, what was typed.
+VLC1 JSR VLN1
+ CPX #0
+ BEQ VLC1X
+ LDA #255
+VLC1X RTS
+VLC2 JSR VLN2
+ CPX #0
+ BEQ VLC2X
+ LDA #255
+VLC2X RTS
 
 * ---- $99 FNAME: the next ACCEPT is a file name --
 * The compiler puts it in front of an ACCEPT whose
@@ -556,14 +619,23 @@ VDPS0 LDA VMIP
  STA ZPT1
  LDA VMO1+1
  STA ZPT1+1
+* all of it, page by page (DECISIONS 8.20)
+ JSR VLN1
+ STA VMT1
+ STX VMT1+1
  LDY #0
-VDPS1 CPY VMD1+DLEN
+VDPS1 LDA VMT1+1
+ BNE VDPS1A
+ CPY VMT1
  BCS VDPSB
- LDA (ZPT1),Y
+VDPS1A LDA (ZPT1),Y
  CMP #$20
  BNE VDPS2
  INY
  BNE VDPS1
+ INC ZPT1+1
+ DEC VMT1+1
+ JMP VDPS1
 * all spaces: held, and the operand stepped over
 VDPSB JSR VFETW
  INC VPGB
@@ -663,7 +735,9 @@ VSPI JSR VOPS
  STA ZPT1
  LDA VMO1+1
  STA ZPT1+1
- LDY VMD1+DLEN
+* a path is 64 at most: 255 is plenty to trim from
+ JSR VLC1
+ TAY
 VSPI1 CPY #0
  BEQ VSPI2
  DEY
@@ -736,16 +810,18 @@ VAFP0 TAY
  LDX #1
  JSR PXSVC
 VAFP1 JSR VACZ2
+ JSR VLC2
+ STA VMSPL
  LDY #0
-VAFP2 CPY VMD2+DLEN
+VAFP2 CPY VMSPL
  BCS VAFPX
- LDA #$20
  CPY VPXBUF
  BCS VAFP3
  LDA VPXBUF+1,Y
-VAFP3 STA (ZPT2),Y
+ STA (ZPT2),Y
  INY
  BNE VAFP2
+VAFP3 JSR VSPRST
 VAFPX JMP VMLOOP
 VAFGP DFB 1
  DA VPXBUF

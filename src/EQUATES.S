@@ -129,6 +129,16 @@ PG1SEL EQU $C054
 PG2SEL EQU $C055
 OPNAPPL EQU $C061
 SLDAPPL EQU $C062
+* IIGS only.  The shadow register: bit 5 set
+* stops text page 2 reaching the video memory
+* the IIGS shows, and a ROM 03 sets it at boot.
+* On a IIe every $C03x clicks the speaker, so
+* never touch it until GSID says IIGS.
+GSSHAD EQU $C035
+* The IIGS ID routine: SEC, JSR GSID, and the
+* carry comes back clear only on a IIGS.  On a
+* IIe it is an RTS and the carry stays set.
+GSID EQU $FE1F
 
 * older names kept for COBOLSYS's 128K test
 STORE80 EQU SET80S

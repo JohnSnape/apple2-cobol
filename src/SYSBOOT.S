@@ -27,10 +27,17 @@ COLD LDA KVERS
  STA ZPT1+1
  JMP MERRQ
 COLD1 STZ SYSPFX
+* the text routines' high length bytes start at 0,
+* so a tool that never sets them gets one-byte
+* lengths (DECISIONS 8.20)
+ STZ ALENH
+ STZ BLENH
  JSR CHK128
  BCS E128
  JSR CHK65
  BCS E65
+* on a IIGS, let text page 2 be seen - GSPG2
+ JSR GSPG2
  JSR RAMOFF
  JSR LOADLIB
  BCS ELIB
@@ -59,6 +66,10 @@ COLD1 STZ SYSPFX
 * it to be wrong.
  STZ SRCSIG
  STZ SRCSIG+1
+* and no lines: a fresh boot has no program, so
+* COMPILE asks for one by name (DECISIONS 8.22)
+ STZ SRCLIN
+ STZ SRCLIN+1
  JSR CLOCKUP
 * a turnkey disk runs its program, not the menu
  LDA TKNAME
@@ -210,6 +221,23 @@ C8R STA MAINREAD
  STA MAINWRITE
  RTS
 C8END EQU *
+
+* --- GSPG2: text page 2 on a IIGS ---------------
+* FORMAT's preview (SCRPRV) shows text page 2.  A
+* ROM 03 IIGS boots with page 2 shadowing off
+* ($C035 bit 5 set - measured: $28), so the
+* preview showed stale video memory, not the code.
+* Clearing the bit lets page 2 writes through.  A
+* IIe never gets past the BCS, so it is unchanged.
+* Called while ProDOS still has the ROM in, so
+* GSID is the ROM's.  DECISIONS 8.21.
+GSPG2 SEC
+ JSR GSID
+ BCS GSPG2X
+ LDA GSSHAD
+ AND #$DF
+ STA GSSHAD
+GSPG2X RTS
 
 * --- CHK65: 65C02 present? (decimal N flag) ---
 * $99+1 in decimal: 65C02 sets N per the decimal

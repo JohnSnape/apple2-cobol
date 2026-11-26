@@ -441,7 +441,7 @@ DD8PN JSR DDVSCL
  STA ALEN
  JSR BCDPACK
  JSR DDVNEG
- LDA DDECV
+ JSR DDSCL
  STA LITSCL
  JMP EMLNUM
 DD88X LDA #8
@@ -468,11 +468,13 @@ DD88X LDA #8
 DDTAB LDA VALKND
  BEQ DDTB1
  LDA OCCN
+ ORA OCCN+1
  ORA TBOPEN
  BEQ DDTB1
  LDA #37
- BNE DDTER
+ JMP DDTER
 DDTB1 LDA OCCN
+ ORA OCCN+1
  BEQ DDTBX
  LDA TBOPEN
  BNE DDTB36
@@ -486,18 +488,30 @@ DDTB1 LDA OCCN
  BCS DDTB36
  LDA CURIT+1
  BNE DDTB36
-* first, last, count, stride
+* first, last, count(w), stride(w): six bytes since
+* 2026-11-25, four before (DECISIONS 8.20)
  LDA NOCC
- ASL
- ASL
- TAX
+ JSR DDTIX
  LDA CURIT
  STA OCCTAB,X
  STA OCCTAB+1,X
  LDA OCCN
  STA OCCTAB+2,X
- LDA DLENV
+ LDA OCCN+1
  STA OCCTAB+3,X
+* one occurrence: text keeps its length's high byte
+* in DDECV; every other elementary type is short
+ LDA DLENV
+ STA DDTW
+ STA OCCTAB+4,X
+ STZ DDTW+1
+ LDA DTYP
+ CMP #TALPHA
+ BNE DDTB0
+ LDA DDECV
+ STA DDTW+1
+DDTB0 LDA DDTW+1
+ STA OCCTAB+5,X
  INC NOCC
  LDA HASPIC
  BNE DDTB2
@@ -511,7 +525,8 @@ DDTB1 LDA OCCN
 * an elementary item: the other n-1 now
 DDTB2 LDA OCCN
  STA DDTN
- LDA DLENV
+ LDA OCCN+1
+ STA DDTN+1
  JMP DDTGRW
 DDTB36 LDA #36
 DDTER STA CMPERR
@@ -530,52 +545,85 @@ DDTCLS LDA TBOPEN
  LDA TBOPEN
  SEC
  SBC #1
- ASL
- ASL
- TAX
+ JSR DDTIX
  LDA NITEMS
  SEC
  SBC #1
  STA OCCTAB+1,X
  LDA DDT
- STA OCCTAB+3,X
+ STA OCCTAB+4,X
+ STA DDTW
+ LDA DDT+1
+ STA OCCTAB+5,X
+ STA DDTW+1
  LDA OCCTAB+2,X
  STA DDTN
+ LDA OCCTAB+3,X
+ STA DDTN+1
  STZ TBOPEN
-* over 255 for one occurrence: DDMEAS says so next
- LDA DDT+1
- BNE DDTCX
- LDA DDT
  JMP DDTGRW
 DDTCX RTS
 
-* ---- DDTGRW: DDTN copies of A bytes, one there --
-* The whole table must fit in 255 bytes, as a group
-* must (FIXLIST A10): error 33 if it does not.
-DDTGRW STA DDTW
- STZ DDTT
+* ---- DDTIX: X = table entry A's offset (A * 6) --
+DDTIX ASL
+ STA DDT2
+ ASL
+ CLC
+ ADC DDT2
+ TAX
+ RTS
+
+* ---- DDTGRW: DDTN copies of DDTW bytes ----------
+* One copy is already there; this adds the rest.
+* The whole table must fit in 1,024 bytes, as a
+* group must: error 33 if it does not (DECISIONS
+* 8.20; 255 until 2026-11-25, FIXLIST A10).  The
+* product is built by adding, and stops as soon as
+* it passes 1,024, so a count of 1,024 is the most
+* it ever loops.
+DDTGRW STZ DDTT
  STZ DDTT+1
- LDX DDTN
-DDTG1 CLC
+ LDA DDTN
+ STA DDTC
+ LDA DDTN+1
+ STA DDTC+1
+DDTG1 LDA DDTC
+ ORA DDTC+1
+ BEQ DDTG4
+ CLC
  LDA DDTT
  ADC DDTW
  STA DDTT
- BCC DDTG2
- INC DDTT+1
-DDTG2 DEX
- BNE DDTG1
  LDA DDTT+1
+ ADC DDTW+1
+ STA DDTT+1
+ BCS DDTG33
+ CMP #4
+ BCC DDTG2
  BNE DDTG33
+ LDA DDTT
+ BNE DDTG33
+DDTG2 LDA DDTC
+ BNE DDTG3
+ DEC DDTC+1
+DDTG3 DEC DDTC
+ JMP DDTG1
 * DSEG += n copies - the one already there
- SEC
+DDTG4 SEC
  LDA DDTT
  SBC DDTW
+ STA DDTT
+ LDA DDTT+1
+ SBC DDTW+1
+ STA DDTT+1
  CLC
- ADC DSEG
+ LDA DSEG
+ ADC DDTT
  STA DSEG
- BCC DDTG3
- INC DSEG+1
-DDTG3 RTS
+ LDA DSEG+1
+ ADC DDTT+1
+ STA DSEG+1
+ RTS
 DDTG33 LDA #33
  STA CMPERR
  RTS

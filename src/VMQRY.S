@@ -342,8 +342,7 @@ VQF1 LDA QFTYP
  STA ZPT2+1
  LDA QFLEN
  STA ALEN
- LDA VMD2+DLEN
- STA BLEN
+ JSR VBLEN2
  JSR MOVALP
  JMP VMLOOP
 * A TEXT field into a numeric item - a ZIP code
@@ -392,7 +391,9 @@ VQFC LDA #<QFBUF
  LDA VMD2+DTYPE
  CMP #TNUM
  BEQ VQFN
- LDA VMD2+DLEN
+* as many digits as the item is wide, fourteen at
+* most - a long item has a high byte (8.20)
+ JSR VLC2
  CMP #NDIG+1
  BCC VQFW
  LDA #NDIG

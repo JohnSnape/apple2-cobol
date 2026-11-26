@@ -51,7 +51,11 @@ VMEND9 RTS
 * VM sets it only for a file name (DECISIONS 8.11),
 * so a value left at $0E7D from before the run made
 * a plain ACCEPT beep (2026-11-25, the user's yes)
+* And ALENH/BLENH, the text routines' high length
+* bytes (DECISIONS 8.20), for the same reason.
 VFINIT STZ CGWARN
+ STZ ALENH
+ STZ BLENH
  LDX #31
 VFI1 STZ RMFCB0,X
  DEX
@@ -145,6 +149,8 @@ VDSLT LDA VMW
  STA VMPT+1
  LDY #7
  BRA VDS1
+* VSBBAD is out of a branch's reach from VSUBS's top
+VSBB2 JMP VSBBAD
 
 * ---- VSUBS: $18, a table element into a slot ----
 *   slot(b) item(w) subscript(w) count(b) stride(b)
@@ -155,7 +161,15 @@ VDSLT LDA VMW
 * to its offset.  A subscript of 0, over the count,
 * negative or not a number stops the run: reading
 * past a table would read whatever is next to it.
-VSUBS JSR VFETCH
+* $19 SUBSW (DECISIONS 8.20, 2026-11-25) is the same
+* with the count and the stride as WORDS, for a table
+* past 255; the compiler emits only SUBSW now, and
+* $18 stays for objects compiled before.
+VSUBSW LDA #1
+ BNE VSB0
+VSUBS LDA #0
+VSB0 STA VMSWD
+ JSR VFETCH
  STA VMSS
  JSR VFETW
  JSR VDESC
@@ -181,31 +195,61 @@ VSB1 LDA VMD,Y
  LDY #0
  LDA (VMO2),Y
  AND #FNEG
- BNE VSBBAD
-VSB3 JSR VFETCH
- STA VMSN
+ BNE VSBB2
+* the count and the stride: bytes for $18, words
+* for $19
+VSB3 STZ VMSN+1
+ STZ VMSW+1
  JSR VFETCH
+ STA VMSN
+ LDA VMSWD
+ BEQ VSB3A
+ JSR VFETCH
+ STA VMSN+1
+VSB3A JSR VFETCH
  STA VMSW
- LDA VMW+1
- BNE VSBBAD
- LDA VMW
+ LDA VMSWD
+ BEQ VSB3B
+ JSR VFETCH
+ STA VMSW+1
+* 1 <= subscript <= count, all sixteen bits
+VSB3B LDA VMW
+ ORA VMW+1
  BEQ VSBBAD
- CMP VMSN
- BEQ VSB4
- BCS VSBBAD
-* (subscript - 1) * stride, added to the offset
-VSB4 STZ VMT2
+ LDA VMSN+1
+ CMP VMW+1
+ BCC VSBBAD
+ BNE VSB4
+ LDA VMSN
+ CMP VMW
+ BCC VSBBAD
+* (subscript - 1) * stride, added to the offset.
+* Shift and add, sixteen steps: a table of 1,024
+* one-byte entries would have been a thousand adds.
+VSB4 SEC
+ LDA VMW
+ SBC #1
+ STA VMSM
+ LDA VMW+1
+ SBC #0
+ STA VMSM+1
+ STZ VMT2
  STZ VMT2+1
- LDX VMW
-VSB5 DEX
- BEQ VSB6
+ LDX #16
+VSB5 ASL VMT2
+ ROL VMT2+1
+ ASL VMSM
+ ROL VMSM+1
+ BCC VSB5A
  CLC
  LDA VMT2
  ADC VMSW
  STA VMT2
- BCC VSB5
- INC VMT2+1
- BRA VSB5
+ LDA VMT2+1
+ ADC VMSW+1
+ STA VMT2+1
+VSB5A DEX
+ BNE VSB5
 VSB6 LDX VMSO
  CLC
  LDA VMSUBD+DOFF,X

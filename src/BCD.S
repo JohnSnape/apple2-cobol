@@ -1068,37 +1068,95 @@ BID RTS
 * everything numeric above, and the source of most
 * of the surprises a new COBOL programmer meets.
 
+* LENGTHS ARE SIXTEEN BITS (DECISIONS 8.20).  A
+* text or group item may be up to 1,024 bytes, so
+* each length is ALEN/BLEN with ALENH/BLENH above
+* it.  WIDEN takes all four into WLA/WLB here and
+* ZEROES ALENH and BLENH at once, so a caller that
+* sets only ALEN and BLEN - SELECT2 does - gets the
+* lengths it always had.  The walk is Y within a
+* page and WIH for the page: when Y wraps, both
+* pointers move up a page.  Their high bytes are
+* saved first and put back at the end, because the
+* gate copies ZPT1 and ZPT2 back to the caller.
+* (Before 2026-11-25 these walked Y alone, so 255
+* was the most they could move, and BFILL with a
+* BLEN of 0 filled 256 bytes.)
+WIDEN LDA ALEN
+ STA WLA
+ LDA ALENH
+ STA WLAH
+ LDA BLEN
+ STA WLB
+ LDA BLENH
+ STA WLBH
+ STZ ALENH
+ STZ BLENH
+ STZ WIH
+ LDA ZPT1+1
+ STA WP1H
+ LDA ZPT2+1
+ STA WP2H
+ RTS
+* UNWID: the pointers back as they came in
+UNWID LDA WP1H
+ STA ZPT1+1
+ LDA WP2H
+ STA ZPT2+1
+ RTS
+* WPAGE: Y has wrapped - the next page of both
+WPAGE INC ZPT1+1
+ INC ZPT2+1
+ INC WIH
+ RTS
+* WGEA / WGEB: C=1 if the place WIH:Y has reached
+* the end of A / of B.  Y is not changed.
+WGEA LDA WIH
+ CMP WLAH
+ BNE WGEAX
+ CPY WLA
+WGEAX RTS
+WGEB LDA WIH
+ CMP WLBH
+ BNE WGEBX
+ CPY WLB
+WGEBX RTS
+
 * ---- BMOVA: A (ALEN) -> B (BLEN)  (vector MOVALP)
-BMOVA LDY #0
-MVA1 CPY BLEN
+BMOVA JSR WIDEN
+ LDY #0
+MVA1 JSR WGEB
  BCS MVAD
- CPY ALEN
+ JSR WGEA
  BCS MVA2
  LDA (ZPT1),Y
  JMP MVA3
 MVA2 LDA #$20
 MVA3 STA (ZPT2),Y
  INY
+ BNE MVA1
+ JSR WPAGE
  JMP MVA1
-MVAD RTS
+MVAD JMP UNWID
 
 * ---- BCMPA: compare A with B  (vector CMPALP) ---
 * out: BCMPR = 0 equal, 1 if B>A, $FF if B<A
 * The shorter operand is treated as though padded
 * with spaces, which is what the standard says and
 * what makes "AB" equal to "AB   ".
-BCMPA LDY #0
-CMA1 CPY ALEN
+BCMPA JSR WIDEN
+ LDY #0
+CMA1 JSR WGEA
  BCC CMA2
- CPY BLEN
+ JSR WGEB
  BCS CMAEQ
-CMA2 CPY ALEN
+CMA2 JSR WGEA
  BCS CMA3
  LDA (ZPT1),Y
  JMP CMA4
 CMA3 LDA #$20
 CMA4 STA NTMP
- CPY BLEN
+ JSR WGEB
  BCS CMA5
  LDA (ZPT2),Y
  JMP CMA6
@@ -1106,27 +1164,31 @@ CMA5 LDA #$20
 CMA6 CMP NTMP
  BNE CMA7
  INY
+ BNE CMA1
+ JSR WPAGE
  JMP CMA1
 CMA7 BCS CMAGT
  LDA #$FF
- STA BCMPR
- RTS
+ BNE CMAOUT
 CMAGT LDA #1
- STA BCMPR
- RTS
+ BNE CMAOUT
 CMAEQ LDA #0
- STA BCMPR
- RTS
+CMAOUT STA BCMPR
+ JMP UNWID
 
 * ---- BFILL: fill B (BLEN) with FILLC ------------
 * INITIALIZE, MOVE SPACE, MOVE ZERO, MOVE ALL "x".
-BFILL LDY #0
+BFILL JSR WIDEN
+ LDY #0
+FC1 JSR WGEB
+ BCS FCX
  LDA FILLC
-FC1 STA (ZPT2),Y
+ STA (ZPT2),Y
  INY
- CPY BLEN
- BCC FC1
- RTS
+ BNE FC1
+ JSR WPAGE
+ JMP FC1
+FCX JMP UNWID
 
 * ================= VARIABLES ===================
 * Scalars only.  The unpacked digit arrays DA, DB,
@@ -1153,3 +1215,11 @@ NMCY DFB 0
 NMACC DFB 0
 NMPRD DFB 0
 NXW DS 2
+* the 16-bit text walk (WIDEN, above)
+WLA DFB 0
+WLAH DFB 0
+WLB DFB 0
+WLBH DFB 0
+WIH DFB 0
+WP1H DFB 0
+WP2H DFB 0

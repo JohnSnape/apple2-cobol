@@ -111,7 +111,13 @@
  $0340-$03FF  mon/us    scratch
  $0400-$07FF  video     TEXT PAGE 1  (80-col: aux=even, main=odd cols)
  $0800-$0BFF  video     TEXT PAGE 2  (80-col: aux=even, main=odd cols)
-                        Unsupported by firmware; ours alone.
+                        Unsupported by firmware; ours alone.  Only
+                        FORMAT's preview (SCRPRV) shows it.  So the
+                        compiler borrows main $0800-$0BFF for OBDESC,
+                        and since 2026-11-25 a run and VIEW borrow it
+                        as RECBIG: one record of up to 1,024 bytes
+                        for QUERY ... OF a file and for VIEW
+                        (DECISIONS 8.20).
  $0C00-$1FFF  us        THE DATA REGION (5K).  Variables, buffers and
                         overlay work space.  NEVER LOADED - it is
                         addresses, not a file.  Nothing here appears
@@ -141,7 +147,10 @@
                           blocks of sixteen bytes, then the public
                           parameters.  RMSTAT at $0E78 IS the COBOL
                           FILE STATUS item - two ASCII characters,
-                          the way CRT STATUS is
+                          the way CRT STATUS is.  $0E7C NAMBAD,
+                          $0E7D CGWARN, and $0E7E/$0E7F ALENH and
+                          BLENH, the high length bytes of MOVALP,
+                          CMPALP and FILLCH (DECISIONS 8.20)
                         $0E80-$0EDF  QPROG, the predicate program.  96
                           bytes, and the cap is real - see $16-$17
                         $0F00-$0F8F  BCD's four digit arrays
@@ -194,9 +203,12 @@
                           +17 NFILES   SELECTs declared
                           $1F20 SRCXFR  the source handover
                           $1F40 CMPFIL  the file table (2 x 16)
-                          $1F60 NOCC + OCCTAB  the table list, 8 x 4
-                                       (OCCURS: first, last, count,
-                                       stride), 2026-11-08
+                          $1F60 NOCC + OCCTAB  the table list, 8 x 6
+                                       (OCCURS: first, last, count
+                                       word, stride word), to $1F90;
+                                       8 x 4 with byte count and
+                                       stride from 2026-11-08 to
+                                       11-25 (DECISIONS 8.20)
                           EQUATES.S holds the layout, not CMPVAR.S,
                           because SYSMENU needs CMPERR and does not
                           PUT the compiler's variables.

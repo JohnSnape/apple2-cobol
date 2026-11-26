@@ -49,15 +49,49 @@ VEN2A DEC VMW
  JMP VEN1
 VEN3 JMP VMLOOP
 
+* ================= ITEM LENGTHS ==========
+* A text or group item may be 1,024 bytes (DECISIONS
+* 8.20).  Its descriptor's DLEN is the low byte and
+* its DDEC - no use to text - the high byte.  Every
+* other type keeps real decimals in DDEC and is
+* short, so the high byte is 0 for those.
+* VLN1 / VLN2: item 1's / item 2's length, A low and
+* X high.
+VLN1 LDX #0
+ LDA VMD1+DTYPE
+ BEQ VLN1H
+ CMP #TGROUP
+ BNE VLN1L
+VLN1H LDX VMD1+DDEC
+VLN1L LDA VMD1+DLEN
+ RTS
+VLN2 LDX #0
+ LDA VMD2+DTYPE
+ BEQ VLN2H
+ CMP #TGROUP
+ BNE VLN2L
+VLN2H LDX VMD2+DDEC
+VLN2L LDA VMD2+DLEN
+ RTS
+* VALEN1 / VBLEN2: the text routines' A or B length,
+* high byte too.  Call one just before MOVALP,
+* CMPALP or FILLCH, which zero the high bytes again.
+VALEN1 JSR VLN1
+ STA ALEN
+ STX ALENH
+ RTS
+VBLEN2 JSR VLN2
+ STA BLEN
+ STX BLENH
+ RTS
+
 * ================= MOVES =================
 * MOVA: alphanumeric, space filled and truncated
 VMOVA JSR VOPD
  JSR VOPS
  JSR VSETP
- LDA VMD1+DLEN
- STA ALEN
- LDA VMD2+DLEN
- STA BLEN
+ JSR VALEN1
+ JSR VBLEN2
  JSR MOVALP
  JMP VMLOOP
 
@@ -118,8 +152,7 @@ VED2 LDA VMD1+DDEC
  STA ZPT2+1
  LDA PICLEN
  STA ALEN
- LDA VMD2+DLEN
- STA BLEN
+ JSR VBLEN2
  JMP MOVALP
 
 * VDEFP: a picture for a numeric item that has
@@ -195,10 +228,17 @@ VMOVD JSR VOPD
  STA ZPT1
  LDA VMO1+1
  STA ZPT1+1
+* the most to read: the item's length, or 20 if it
+* is longer - a long text item has a high byte
+ JSR VLN1
+ CPX #0
+ BNE VMDD0
+ CMP #20
+ BCC VMDDA
+VMDD0 LDA #20
+VMDDA STA VMT1
  LDY #0
-VMDD1 CPY VMD1+DLEN
- BCS VMDD2
- CPY #20
+VMDD1 CPY VMT1
  BCS VMDD2
  LDA (ZPT1),Y
  STA VMTXT,Y
@@ -282,8 +322,7 @@ VML2 LDA VMPT
  INC ZPT1
  BNE VML3
  INC ZPT1+1
-VML3 LDA VMD2+DLEN
- STA BLEN
+VML3 JSR VBLEN2
  JSR MOVALP
  JMP VMLOOP
 
@@ -308,8 +347,7 @@ VMOVF JSR VOPD
 VMF1 LDX VMT2
  LDA VFIGT,X
  STA FILLC
- LDA VMD2+DLEN
- STA BLEN
+ JSR VBLEN2
  JSR FILLCH
  JMP VMLOOP
 
@@ -326,8 +364,7 @@ VINIT JSR VOPD
  JMP VMLOOP
 VIN1 LDA #$20
  STA FILLC
- LDA VMD2+DLEN
- STA BLEN
+ JSR VBLEN2
  JSR FILLCH
  JMP VMLOOP
 

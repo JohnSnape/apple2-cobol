@@ -78,10 +78,8 @@ VCNSC LDA #<VMSCR
 VCMPA JSR VOPD
  JSR VOPS
  JSR VSETP
- LDA VMD1+DLEN
- STA ALEN
- LDA VMD2+DLEN
- STA BLEN
+ JSR VALEN1
+ JSR VBLEN2
  JSR CMPALP
  LDA BCMPR
  STA VMCC
@@ -114,11 +112,45 @@ VCLASS JSR VOPD
  STA CLTAB
  LDA VMPT+1
  STA CLTAB+1
- LDA VMD2+DLEN
- STA CLLEN
  JSR VSETP
+* CLASS takes a one-byte length, CLLEN, and lives in
+* the library, which has no room to change.  A text
+* or group item can be 1,024 bytes (DECISIONS 8.20),
+* so it goes to CLASS 255 bytes at a time, ZPT2
+* moving on, until one piece fails or none is left.
+* Every test that applies to text is character by
+* character, so the pieces answer for the whole.
+ JSR VLN2
+ STA VMCLN
+ STX VMCLN+1
+VCL1 LDA VMCLN+1
+ BEQ VCL2
+ LDA #255
+ STA CLLEN
  JSR CLASS
- STA VMCC
+ CMP #0
+ BNE VCL3
+ CLC
+ LDA ZPT2
+ ADC #255
+ STA ZPT2
+ BCC VCL1A
+ INC ZPT2+1
+VCL1A SEC
+ LDA VMCLN
+ SBC #255
+ STA VMCLN
+ BCS VCL1
+ DEC VMCLN+1
+ JMP VCL1
+* the last piece, or the whole of a short item; a
+* long item that came out even has nothing left,
+* and every piece passed
+VCL2 LDA VMCLN
+ BEQ VCL3
+ STA CLLEN
+ JSR CLASS
+VCL3 STA VMCC
  JMP VMLOOP
 
 * A branch target is an offset from the code base,

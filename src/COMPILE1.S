@@ -150,10 +150,12 @@ C1SRNO SEC
  RTS
 
 * ---- nothing to compile -------------------------
-* An empty aux is not an error in the compiler, it
-* is an operator who pressed 5 before 1.  Saying so
-* beats error 6 out of DATDIV, which would be true
-* and unhelpful.
+* An empty aux is not an error in the compiler.
+* Since 2026-11-25 (DECISIONS 8.22) the menu asks
+* for a file whenever the editor has nothing, so
+* what reaches here is a file with no lines in it.
+* Saying so beats error 6 out of DATDIV, which would
+* be true and unhelpful.
 C1NOSRC JSR CMCR
  LDA #<MC1NOS
  STA STRPTR
@@ -241,7 +243,7 @@ MC1ERR DFB 20
  ASC 'DATA DIVISION error '
 MC1LIN DFB 9
  ASC 'at line  '
-MC1NOS DFB 31
- ASC 'Nothing to compile - EDIT first'
+MC1NOS DFB 20
+ ASC 'The program is empty'
 
  PUT CMPVAR

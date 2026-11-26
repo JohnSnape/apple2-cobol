@@ -97,7 +97,8 @@ data segment at all.
 | `$15` | MOVF | dest word, figurative byte | `MOVE SPACE`, `MOVE ZERO` … |
 | `$16` | INIT | dest word | `INITIALIZE` |
 | `$17` | MOVD | dest word, src word | a text or group item into a number, de-edited (2026-11-08) |
-| `$18` | SUBS | slot byte, item word, subscript word, count byte, stride byte | a table element: fills subscript slot 0-3 (2026-11-08) |
+| `$18` | SUBS | slot byte, item word, subscript word, count byte, stride byte | a table element: fills subscript slot 0-3 (2026-11-08). No longer emitted; the VM keeps it for objects compiled before 2026-11-25 |
+| `$19` | SUBSW | slot byte, item word, subscript word, count word, stride word | the same with words, so a table can hold 1,024 entries and an entry can be over 255 bytes (DECISIONS 8.20). The table list at `$1F60` is 6 bytes an entry: first, last, count word, stride word |
 
 **Tables (`OCCURS`), since 2026-11-08.** A table item's descriptor describes ONE
 occurrence; pass one allocates the rest and writes a table list at `$1F60` (first

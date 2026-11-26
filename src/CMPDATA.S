@@ -162,7 +162,13 @@ DDLVL LDA TOKLIN
  LDA TOKLIN+1
  STA ENTLIN+1
  JSR DDNUM
- STA THISLV
+* a level past 255 is no level, not 44 for 300.
+* CMP #0 gives the BEQ below its flag back from A.
+ LDX DDT+1
+ BEQ DDLV0
+ LDA #0
+DDLV0 STA THISLV
+ CMP #0
 * 01-49, 77 and 88 are the levels there are.  66
 * (RENAMES) is not in this COBOL, and anything else
 * is not a level at all - both error 50 (2026-11-12;
@@ -215,6 +221,7 @@ DDL4 LDA #TGROUP
  STZ REDF
  STZ VALKND
  STZ OCCN
+ STZ OCCN+1
 * the name is still in TOKBUF, and the clause loop
 * is about to destroy it, so the symbol goes in now
 * with the item number it is ABOUT to get
@@ -340,6 +347,10 @@ DDP1 LDA #1
  JMP PICPARS
 
 * ---- OCCURS n -----------------------------------
+* n is a word (DECISIONS 8.20): 1 to 1,024, because
+* a whole table is 1,024 bytes at most.  0 is error
+* 36 as before; over 1,024 is 33.  Until 2026-11-25
+* it was a byte, and OCCURS 300 became 44 silently.
 DDOCC JSR LEXNEXT
  BCS DDOX
  LDA TOKTYP
@@ -347,11 +358,24 @@ DDOCC JSR LEXNEXT
  BNE DDOX
  JSR DDNUM
  STA OCCN
- CMP #0
+ LDA DDT+1
+ STA OCCN+1
+ CMP #4
+ BCC DDO1
+ BNE DDO33
+ LDA OCCN
+ BNE DDO33
+DDO1 LDA OCCN
+ ORA OCCN+1
  BNE DDOX
  LDA #36
  STA CMPERR
 DDOX RTS
+DDO33 LDA #33
+ STA CMPERR
+ STZ OCCN
+ STZ OCCN+1
+ RTS
 
 * ---- COMP / COMP-3 ------------------------------
 * COMP-3 is ACCEPTED AND IGNORED, and that is the
@@ -464,7 +488,7 @@ DDVN2 LDA #<VALBUF
  STA ALEN
  JSR BCDPACK
  JSR DDVNEG
- LDA DDECV
+ JSR DDSCL
  STA LITSCL
  JSR EMLNUM
 DDVEMIT LDA CURIT
@@ -582,14 +606,21 @@ DDMEAS LDY #3
  STA EMIT+1
 * the open OCCURS group?  Its stride is this length
  JSR DDTCLS
-* a group of 256 bytes or more cannot be described:
-* the length is a byte, and a 300-byte record was
-* recorded as 44 (FIXLIST A10).  Error 33.
+* a group over 1,024 bytes is error 33 (DECISIONS
+* 8.20).  Until 2026-11-25 the length was a byte, so
+* 256 was the limit, and before error 33 a 300-byte
+* record had been recorded as 44 (FIXLIST A10).
+* Over 1,024: a high byte past 4, or 4 and more.
  LDA DDT+1
+ CMP #4
+ BCC DDMS1
+ BNE DDMS0
+ LDA DDT
  BEQ DDMS1
- LDA #33
+DDMS0 LDA #33
  STA CMPERR
 DDMS1 LDA DDT
+ LDX DDT+1
  JSR EMDLEN
  JMP DDRDC
 
@@ -621,27 +652,48 @@ DDLPTR LDA NLVL
 * (88 LEVELS are in CMPDATA2.S since 2026-11-08)
 
 * ================= HELPERS =====================
-* ---- DDNUM: TOKBUF digits -> A ------------------
-DDNUM LDA #0
- STA DDT
+* ---- DDNUM: TOKBUF digits -> DDT (word), A low --
+* A word since 2026-11-25 (DECISIONS 8.20): it was a
+* byte, so 300 came back as 44.  From 6,400 another
+* digit could overflow, so DDT+1 is pinned at $FF
+* there - "too big", whatever the caller's limit.
+DDNUM STZ DDT
+ STZ DDT+1
  LDX #0
 DDN1 CPX TOKLEN
  BCS DDN2
+ LDA DDT+1
+ CMP #$19
+ BCS DDNBIG
+* DDT = DDT*10: *2 kept in DDNW, *8 added to it
+ ASL DDT
+ ROL DDT+1
  LDA DDT
- ASL
- STA DDT2
- ASL
- ASL
+ STA DDNW
+ LDA DDT+1
+ STA DDNW+1
+ ASL DDT
+ ROL DDT+1
+ ASL DDT
+ ROL DDT+1
  CLC
- ADC DDT2
+ LDA DDT
+ ADC DDNW
  STA DDT
+ LDA DDT+1
+ ADC DDNW+1
+ STA DDT+1
  LDA TOKBUF,X
  AND #$0F
  CLC
  ADC DDT
  STA DDT
- INX
+ BCC DDN3
+ INC DDT+1
+DDN3 INX
  JMP DDN1
+DDNBIG LDA #$FF
+ STA DDT+1
 DDN2 LDA DDT
  RTS
 

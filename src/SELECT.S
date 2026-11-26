@@ -552,7 +552,7 @@ SLDB8 LDA #8
 * QSRC = 0  records in auxiliary memory
 * QSRC = 1  the program's relative file 0, and
 * QSRC = 2  file 1, through RECMAN.  The record is
-*           read whole into CATBLK and the field is
+*           read whole into RECBIG and the field is
 *           cut out of it there.
 SLFETC LDA QSRC
  BEQ SLFE1
@@ -587,7 +587,7 @@ SLFE2 RTS
 * ---- SLFFIL: the field, out of a file record ----
 * A scan asks for several fields of one record, one
 * after another, so the record is read ONCE and
-* kept: QRCREC says which record CATBLK holds, and
+* kept: QRCREC says which record RECBIG holds, and
 * $FF in its high byte says none does.
 SLFFIL LDA QREC
  CMP QRCREC
@@ -603,10 +603,10 @@ SLFF1 JSR SLRDREC
  STA QSTAT
  RTS
 SLFF2 CLC
- LDA #<CATBLK
+ LDA #<RECBIG
  ADC QROFF
  STA ZPT1
- LDA #>CATBLK
+ LDA #>RECBIG
  ADC QROFF+1
  STA ZPT1+1
  LDY #0
@@ -618,7 +618,7 @@ SLFF3 CPY QFLEN
  BNE SLFF3
 SLFF4 RTS
 
-* ---- SLRDREC: record QREC -> CATBLK ------------
+* ---- SLRDREC: record QREC -> RECBIG ------------
 * out: C=0 read, and QRCREC = QREC
 *      C=1, A=$FF   the record is deleted
 *      C=1, A other past the end, or unreadable
@@ -627,7 +627,7 @@ SLFF4 RTS
 * this module; RECMAN's key counts from 1 like
 * COBOL's.  The +1 is here and nowhere else.
 *
-* DELETED IS TOLD APART FROM THE END BY CATBLK'S
+* DELETED IS TOLD APART FROM THE END BY RECBIG'S
 * FIRST BYTE.  RMREAD reports both as status 23,
 * but it has READ a deleted record before refusing
 * it, and has read nothing at all past the end.  So
@@ -648,13 +648,13 @@ SLRDREC LDX QSRC
  LDA QREC+1
  ADC #0
  STA RMREC+1
- LDA #<CATBLK
+ LDA #<RECBIG
  STA RMBUF
- LDA #>CATBLK
+ LDA #>RECBIG
  STA RMBUF+1
  LDA #$FF
  STA QRCREC+1
- STZ CATBLK
+ STZ RECBIG
  JSR RMREAD
  LDA RMSTAT
  ORA RMSTAT+1
@@ -666,13 +666,13 @@ SLRDREC LDX QSRC
  STA QRCREC+1
  CLC
  RTS
-SLRR1 LDA CATBLK
+SLRR1 LDA RECBIG
  SEC
  RTS
 
 * ---- SLFCHK: can file QSRC-1 be queried? -------
 * out: QSTAT 5 if it is not open, 10 if its records
-*      are longer than CATBLK or shorter than the
+*      are longer than RECBIG or shorter than the
 *      dictionary's
 * The FCB offsets are written as numbers, not as
 * RECMAN's RFREF and RFLEN: RECMAN is PUT after this
@@ -690,9 +690,10 @@ SLFC1 LDA RMFCB0,X
  LDA #5
  STA QSTAT
  RTS
-* more than 512 will not fit in CATBLK
+* more than 1,024 will not fit in RECBIG (DECISIONS
+* 8.20; 512 in CATBLK until 2026-11-25)
 SLFC2 LDA RMFCB0+3,X
- CMP #2
+ CMP #4
  BCC SLFC3
  BNE SLFCB
  LDA RMFCB0+2,X

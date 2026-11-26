@@ -87,8 +87,16 @@ does not implement stops with a message rather than being run as if it were
 ours.
 
 **Descriptor, 8 bytes:** `type`, `length`, `decimals`, `flags` (bit0 signed,
-bit1 justified, bit2 blank-when-zero), `offset` into the data segment,
-`editref` into the literal pool (0 = none).
+bit1 justified, bit2 blank-when-zero; bits 4-7 a numeric item's integer digit
+count), `offset` into the data segment, `editref` into the literal pool
+(0 = none).
+
+**A text (`0`) or group (`4`) item may be up to 1,024 bytes** (DECISIONS 8.20,
+2026-11-25). It has no decimals, so its `decimals` byte holds the HIGH byte of
+its length: length = `decimals` × 256 + `length`. Every other type keeps real
+decimals there and is short — a number is 8, an edited item at most 39 — so its
+length is the one byte. Objects compiled before carry 0 there and read as they
+always did. The VM's `VLN1`/`VLN2` (VMMOVE.S) are the only readers.
 
 **The literal pool** holds two kinds of thing, and the destination's type says
 which is being read: text literals are length-prefixed, and a numeric literal

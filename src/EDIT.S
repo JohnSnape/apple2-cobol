@@ -148,6 +148,9 @@ ETMPNB EQU EDHIGH+204
 * $8003: the same editor, showing a data file read
 * only - menu option 7, EDITVW.S
  JMP EDVIEW
+* $6006: open a program for COMPILE and hand it
+* back without the editor - EDCOMP, EDITIO.S
+ JMP EDCOMP
 * XC turns on the 65C02 opcodes.  SYSBOOT already
 * REFUSES to boot without a 65C02 - CHK65 - so the
 * machine is guaranteed to have one, and until now

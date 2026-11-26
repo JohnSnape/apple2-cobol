@@ -626,3 +626,12 @@ never cut short; 128 data items (error 2); and 2,048 bytes of literals — a
 quoted literal costs its length, **every numeric literal 9 bytes** (a NUM8
 cell), and a repeated one is stored once. Names exist only while compiling:
 the finished program has item numbers, so a long name costs it nothing.
+
+**Records, text items, groups and tables: 1,024 bytes each** (2026-11-25;
+255 before). Over that is error 33. A table may have up to 1,024 entries,
+and an entry may be over 255 bytes, as long as the whole table is 1,024 or
+less. A file's records are as long as its 01, and a program that opens a file
+whose records are a different length gets FILE STATUS **39**. A plain `ACCEPT`
+still takes 127 characters at most, and `ACCEPT ... AT` into an item over 255
+bytes takes 80; the rest of the item is filled with spaces. `DISPLAY` shows a
+long item whole.

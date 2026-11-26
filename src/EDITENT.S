@@ -39,10 +39,30 @@ EDPUB LDA #$53
  STA SRCLIN
  LDA NLINES+1
  STA SRCLIN+1
+* ONE BLANK LINE IS NO PROGRAM.  The editor never
+* holds fewer than one line, so leaving it empty
+* leaves one line of spaces - published as none,
+* so COMPILE asks for a file instead (the user,
+* 2026-11-25 - DECISIONS 8.22).  EDFLSH has already
+* written the line back, so its record is current.
+ BNE EDPB2
+ LDA NLINES
+ CMP #1
+ BNE EDPB2
+ STZ CLINE
+ STZ CLINE+1
+ JSR SHFGET
+ LDY #RECSZ-1
+EDPB3 LDA SHFBUF,Y
+ CMP #$20
+ BNE EDPB2
+ DEY
+ BPL EDPB3
+ STZ SRCLIN
 * the geometry, from the equates EDINIT set them
 * from - not from AXSHIFT and AXRSZ themselves,
 * which anything could have changed since
- LDA #AXSH
+EDPB2 LDA #AXSH
  STA SRCSHF
  LDA #RECSZ
  STA SRCRSZ

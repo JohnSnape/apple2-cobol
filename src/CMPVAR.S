@@ -30,6 +30,7 @@
 
 * ---- emitter state -----------------------------
 EMSAV DFB 0
+EMSAVH DFB 0
 EMT DS 2
 EMT2 DS 2
 EMWV DS 2
@@ -133,17 +134,22 @@ DDONE DFB 0
 CURIT DS 2
 HASPIC DFB 0
 ISFILL DFB 0
-OCCN DFB 0
+* OCCN, DDTW, DDTN: words since 2026-11-25, so a
+* table entry or an OCCURS count can pass 255
+* (DECISIONS 8.20)
+OCCN DS 2
 * the OCCURS group being declared: its table entry
 * + 1 (0 = none) and its level-stack index
 TBOPEN DFB 0
 TBNLVL DFB 0
-DDTW DFB 0
-DDTN DFB 0
+DDTW DS 2
+DDTN DS 2
 DDTT DS 2
+DDTC DS 2
 ENTOFF DS 2
 DDT DS 2
 DDT2 DFB 0
+DDNW DS 2
 DDWS DFB 0
 CLWN DFB 0
 FIGN DFB 0
@@ -154,6 +160,9 @@ VALBUF DS 40
 
 * ---- PICTURE parsing ---------------------------
 PCNT DFB 0
+* PCNTH, PREPNH, PRTH: the high bytes, so text can
+* run to 1,024 positions (DECISIONS 8.20)
+PCNTH DFB 0
 PDEC DFB 0
 PSEENV DFB 0
 PISNUM DFB 0
@@ -163,7 +172,9 @@ PSIGN DFB 0
 PIX DFB 0
 PLAST DFB 0
 PREPN DFB 0
+PREPNH DFB 0
 PRT DFB 0
+PRTH DFB 0
 
 * ---- VALUE scaling -----------------------------
 VSNEG DFB 0
@@ -171,6 +182,7 @@ VSI DFB 0
 VSN DFB 0
 VSFRAC DFB 0
 VSSEEN DFB 0
+VSSCL DFB 0
 VSBUF EQU OVLWORK+540
 
 
@@ -276,7 +288,9 @@ PDSIT DS 2
 PDSIX DS 2
 PDSFLG DFB 0
 PDSTX DFB 0
-PDSTW DFB 0
+* PDSTW: a literal subscript, a word (DECISIONS 8.20)
+PDSTW DS 2
+PDSTV DS 2
 PDSTD DFB 0
 PDPNAM EQU OVLWORK+480
 PDPNLN DFB 0

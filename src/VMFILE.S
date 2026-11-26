@@ -118,7 +118,10 @@ VFNAM LDA VFO1
 * perhaps (DECISIONS 8.10).  Over 64 now goes on as
 * "!", a name ProDOS can only refuse: FILE STATUS
 * "31", as for any other bad name (PREFIX.S).
- LDY VMD2+DLEN
+* An item over 255 bytes is trimmed from byte 255: a
+* name is 64 at most (DECISIONS 8.20).
+ JSR VLC2
+ TAY
 * back over the trailing spaces
 VFN2 CPY #0
  BEQ VFN4
@@ -169,7 +172,12 @@ VFL2 LDX #0
 * file, and nobody has to say so twice - which is
 * the whole reason RMLEN is an input to OPEN OUTPUT
 * rather than something the programmer declares.
-VFL3 LDX #2
+* Up to 1,024 bytes (DECISIONS 8.20): the high byte
+* comes from the descriptor too.  VFPLEN keeps it,
+* because RECMAN's OPEN replaces RMLEN with the
+* file's own length, and VF39 compares the two.
+VFL3 STZ VFPHAS
+ LDX #2
  JSR VFARG
  BEQ VFL4
  JSR VOPD2
@@ -177,9 +185,12 @@ VFL3 LDX #2
  STA RMBUF
  LDA VMO2+1
  STA RMBUF+1
- LDA VMD2+DLEN
+ JSR VLN2
  STA RMLEN
- STZ RMLEN+1
+ STA VFPLEN
+ STX RMLEN+1
+ STX VFPLEN+1
+ INC VFPHAS
 
 * ---- READ NEXT is READ with the nibble set ------
 * The mode nibble means something only to OPEN, so
@@ -203,6 +214,46 @@ VFL5 LDA VFIX
  LDA VFTAB+1,X
  STA VMJP+1
  JSR VFGO
+ PHP
+
+* ---- status 39: the record lengths differ --------
+* (DECISIONS 8.20, the user's call.)  OPEN INPUT,
+* I-O or EXTEND takes the FILE's record length, and
+* READ then moves that many bytes into the program's
+* record area - so a file with longer records than
+* the program declares ran over whatever came next.
+* Now an OPEN that worked, of a file whose length is
+* not the program's, closes it again and says "39",
+* standard COBOL's "the file is not what the program
+* describes".  OPEN OUTPUT makes the file with the
+* program's length, so it never differs.
+ LDA VFIX
+ BNE VF39X
+ PLP
+ PHP
+ BCS VF39X
+ LDA RMMODE
+ CMP #2
+ BEQ VF39X
+ LDA VFPHAS
+ BEQ VF39X
+ LDA RMLEN
+ CMP VFPLEN
+ BNE VF39
+ LDA RMLEN+1
+ CMP VFPLEN+1
+ BEQ VF39X
+VF39 PLP
+ JSR FILCLOS
+ LDA #$33
+ STA RMSTAT
+ LDA #$39
+ STA RMSTAT+1
+ SEC
+ PHP
+* the flags RECMAN (or the 39) left, back for the
+* BCS below
+VF39X PLP
  PHP
 
 * ---- READ NEXT tells the program WHERE it is ----
@@ -301,6 +352,10 @@ VFTAB DA FILOPEN
 * fetch loop and both helpers index them as one
 * eight-byte block.
 VFIX DFB 0
+* the program's record length, and 1 if this verb
+* had a record area (status 39, DECISIONS 8.20)
+VFPLEN DS 2
+VFPHAS DFB 0
 * the ctl byte, kept for its bit 2 (ASSIGN TO a data
 * name), and the name built from that item
 VFCTL DFB 0

@@ -55,6 +55,17 @@ ALEN EQU $0CD4
 BLEN EQU $0CD5
 FILLC EQU $0CD6
 BINVAL EQU $0CD7
+* ALENH, BLENH: the HIGH bytes of ALEN and BLEN for
+* MOVALP, CMPALP and FILLCH, so a text or group item
+* can be up to 1,024 bytes (DECISIONS 8.20).  They
+* sit apart because $0CD8 onward is taken.  The
+* three routines read them and then ZERO them, so a
+* caller that never heard of them - SELECT2, and
+* ALEN as BCDPACK's digit count - gets the one-byte
+* lengths it always had.  COBOL.SYSTEM's cold start
+* and the VM's VFINIT clear them too.
+ALENH EQU $0E7E
+BLENH EQU $0E7F
 
 * --- DSCREEN parameters ---
 * LINE and COLUMN are 1-based, as COBOL writes
@@ -323,6 +334,11 @@ QEBF2 EQU $0FC0
 * cataloguing while a query loads, and 512 bytes is
 * more than a query can be.
 CATBLK EQU $1000
+* RECBIG: one file record of up to 1,024 bytes, for
+* QUERY ... OF a file and VIEW (DECISIONS 8.20).
+* Main text page 2, which only FORMAT's preview
+* shows; a run and VIEW never do.
+RECBIG EQU $0800
 
 * ---- the loaded dictionary ----
 DCTBUF EQU $1200

@@ -112,11 +112,14 @@ VWL1 JSR VWFNAM
  JSR VWSTMS
  SEC
  RTS
-* A record goes into STAGE, which is 512 bytes; a
-* longer one is refused with 34, the COBOL status
-* for a record outside the file's bounds.
+* A record goes into VWREC, 1,024 bytes (DECISIONS
+* 8.20; STAGE's 512 until 2026-11-25); a longer one
+* is refused with 34, the COBOL status for a record
+* outside the file's bounds.  No program can write
+* one longer now.
+VWREC EQU RECBIG
 VWL2 LDA RMLEN+1
- CMP #2
+ CMP #4
  BCC VWL3
  BNE VWBIG
  LDA RMLEN
@@ -129,9 +132,9 @@ VWBIG JSR VWCLOS
  JSR VWSTMS
  SEC
  RTS
-VWL3 LDA #<STAGE
+VWL3 LDA #<VWREC
  STA RMBUF
- LDA #>STAGE
+ LDA #>VWREC
  STA RMBUF+1
  STZ OLINE
  STZ OLINE+1
@@ -230,7 +233,7 @@ VWH4 JSR VNEXTC
  JMP VWH2
 VWHX RTS
 
-* ---- VWROW: the record in STAGE -> SHFBUF -------
+* ---- VWROW: the record in VWREC -> SHFBUF -------
 VWROW JSR SHFBLK
  STZ VCOL
  JSR VRECN
@@ -249,10 +252,10 @@ VWR2 LDA VFI
  BCS VWRX
  JSR VWDESC
  CLC
- LDA #<STAGE
+ LDA #<VWREC
  ADC VROF
  STA ZPT1
- LDA #>STAGE
+ LDA #>VWREC
  ADC VROF+1
  STA ZPT1+1
  LDA VTYP
@@ -270,9 +273,9 @@ VWR5 JSR VNEXTC
 VWRX RTS
 
 * ---- VWRAW: no dictionary - the bytes as they are
-VWRAW LDA #<STAGE
+VWRAW LDA #<VWREC
  STA ZPT1
- LDA #>STAGE
+ LDA #>VWREC
  STA ZPT1+1
  LDA #RECSZ-VWC0
  STA VSTL
