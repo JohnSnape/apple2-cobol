@@ -204,7 +204,8 @@ UDEL LDA #<UPDEL
  STA STRPTR
  LDA #>UPDEL
  STA STRPTR+1
- JSR UNAME
+ LDX #0
+ JSR UNAMEF
  BCS UDX
  LDA #<FNBUF1
  STA UDPARM+1
@@ -219,7 +220,8 @@ UREN LDA #<UPREN
  STA STRPTR
  LDA #>UPREN
  STA STRPTR+1
- JSR UNAME
+ LDX #0
+ JSR UNAMEF
  BCS URX
  JSR UCOPYN
  INC SCRROW
@@ -292,6 +294,8 @@ UPRX RTS
 * here is belt and braces, and cheap enough to keep:
 * a pathname with the top bit set is error $40 and
 * nothing about the message says why.
+* UNAMEF: browse, X = type, 0 = all (8.24)
+UNAMEF STX UPT1
 UNAME JSR UPROMPT
 * C=1 is ESC, even with a name typed (2026-11-25)
  BCS UNX
@@ -334,9 +338,17 @@ UPROMPT LDA UPROW
  STA ZPT2
  LDA #>UBUF
  STA ZPT2+1
+ LDX UPT1
+ CPX #$FF
+ BEQ UPR1
+ LDA #$FF
+ STA UPT1
+ LDY #0
+ LDA #64
+ JMP XGETFN
 * 64: a pathname can be that long, and a prefix
 * often is most of one
- LDA #64
+UPR1 LDA #64
  JMP GETLN80
 
 * ---- URESULT: report what the MLI said ----------
@@ -407,7 +419,8 @@ UCOPY LDA #<UPCPY
  STA STRPTR
  LDA #>UPCPY
  STA STRPTR+1
- JSR UNAME
+ LDX #0
+ JSR UNAMEF
  BCS UCPX
  JSR UCOPYN
  INC UPROW
@@ -569,7 +582,8 @@ UTURN LDA #<UPTKP
  STA STRPTR
  LDA #>UPTKP
  STA STRPTR+1
- JSR UNAME
+ LDX #$4A
+ JSR UNAMEF
  BCC UT0
  RTS
 UT0 LDA #<FNBUF1
@@ -832,6 +846,8 @@ UI DFB 0
 * where UPROMPT asks - DORUN moves it
 UPROW DFB 14
 UPCOL DFB 1
+* UNAMEF's type, $FF none
+UPT1 DFB $FF
 UBUF DS 66
 
 * ================= THE PREFIXES ================

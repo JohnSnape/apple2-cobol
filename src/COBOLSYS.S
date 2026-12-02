@@ -71,6 +71,12 @@ TKNAME DFB 0
 * FIXED, like TKNAME: add on the end.
  JMP TOSYS
  JMP TOWRK
+* $2019 and $201C: the file browser every Open-type
+* question reads its answer with (GETFN, GETFND -
+* SYSUTIL.S, DECISIONS 8.24).  EQUATES2 names them
+* XGETFN and XGETFD for the overlays.
+ JMP GETFN
+ JMP GETFND
  PUT SYSBOOT
  PUT SYSLOAD
  PUT SYSMENU

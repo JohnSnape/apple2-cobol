@@ -56,7 +56,11 @@ EDVIEW JSR EDINIT
  STA STRPTR
  LDA #>MVIEW
  STA STRPTR+1
- JSR EPROMP
+* the browser walks the data files, type $04 (8.24)
+ LDA #64
+ LDX #$04
+ LDY #0
+ JSR EPROMF
  BCS EDVX
  JSR VWLOAD
  BCS EDVX

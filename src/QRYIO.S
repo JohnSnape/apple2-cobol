@@ -249,7 +249,10 @@ QOPENQ LDA #<QPOPEN
  STA STRPTR
  LDA #>QPOPEN
  STA STRPTR+1
- JSR LINEIN
+* the browser walks the .QRY files (8.24)
+ LDX #$4D
+ LDY #0
+ JSR LINEFN
  BCC QOP1
  RTS
 QOP1 JSR QSUFFIX
@@ -393,7 +396,10 @@ QOPEND LDA #<QPDICT
  STA STRPTR
  LDA #>QPDICT
  STA STRPTR+1
- JSR LINEIN
+* the browser walks the .DCT files (8.24)
+ LDX #$49
+ LDY #0
+ JSR LINEFN
  BCC QOD1
  RTS
 * Through FLOAD, as the QUERY verb does (VQDICT).

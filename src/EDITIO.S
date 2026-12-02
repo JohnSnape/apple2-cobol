@@ -63,15 +63,50 @@ STGFLL EQU $B0
 * ---- EPROMP: ask for a file name ----------------
 * STRPTR -> the question.  C=1 if the operator
 * pressed ESC or typed nothing.
-EPROMP JSR PRMPT
+* EPROMP types a NEW name - Save as - fifteen
+* characters at most, as it always has.
+* EPROMF asks for a file that is ALREADY there -
+* Open, VIEW, the Place questions - and reads the
+* answer with the file browser in COBOL.SYSTEM
+* (XGETFN, DECISIONS 8.24): the arrows walk the
+* folders and the files of type X and Y (0 = every
+* file / none), RETURN goes into a folder, the left
+* arrow comes back out.  A = the longest answer the
+* caller can keep: 64 where it becomes a pathname,
+* 15 where the name is copied into the program.
+* NAMBUF holds 64 since the browser came.
+EPROMP STZ EPBR
+ LDA #15
+ STA EPMAX
+EPRM0 JSR PRMPT
  JSR PUTS
  LDA #<NAMBUF+1
  STA ZPT2
  LDA #>NAMBUF+1
  STA ZPT2+1
- LDA #15
+ LDA EPBR
+ BEQ EPRM1
+ CMP #2
+ BEQ EPRMD
+ LDA EPMAX
+ LDX EPT1
+ LDY EPT2
+ JSR XGETFN
+ BRA EPRM2
+* EPROMD's: start in the folder FNBUF1 names.  ZPT1
+* is set only now - PUTS above uses it as STRPTR
+EPRMD LDA #<FNBUF1
+ STA ZPT1
+ LDA #>FNBUF1
+ STA ZPT1+1
+ LDA EPMAX
+ LDX EPT1
+ LDY EPT2
+ JSR XGETFD
+ BRA EPRM2
+EPRM1 LDA EPMAX
  JSR GETLN80
- BCS EPR9
+EPRM2 BCS EPR9
  STY NAMBUF
  CPY #0
  BEQ EPR9
@@ -79,6 +114,20 @@ EPROMP JSR PRMPT
  RTS
 EPR9 SEC
  RTS
+EPROMF STA EPMAX
+ STX EPT1
+ STY EPT2
+ LDA #1
+ STA EPBR
+ BRA EPRM0
+* EPROMD: EPROMF, starting in the folder whose full
+* name is in FNBUF1 (Place's */PROCS)
+EPROMD STA EPMAX
+ STX EPT1
+ STY EPT2
+ LDA #2
+ STA EPBR
+ BRA EPRM0
 
 * ---- ENAME: NAMBUF -> FNBUF1 and FTYPE ----------
 * SPLITNM does all of it: upper-cases the name,
@@ -426,7 +475,12 @@ DOPEN LDA #<MOPEN
  STA STRPTR
  LDA #>MOPEN
  STA STRPTR+1
- JSR EPROMP
+* the browser walks the programs and the snippets,
+* .COB and .SNP - what this editor opens (8.24)
+ LDA #64
+ LDX #$47
+ LDY #$48
+ JSR EPROMF
 * DOP9 and DOPER are both a routine away - too far
 * for a relative branch - so invert and jump.
  BCC DOP0

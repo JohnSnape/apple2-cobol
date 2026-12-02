@@ -150,7 +150,11 @@ DOOPEN LDA #<POPN
  STA STRPTR
  LDA #>POPN
  STA STRPTR+1
- JSR LINEIN
+* the browser walks the dictionaries and the menus,
+* .DCT and .MNU - what FORMAT opens (8.24)
+ LDX #$49
+ LDY #$4E
+ JSR LINEFN
  LDA LIRES
  BNE DODN
  LDA LLEN

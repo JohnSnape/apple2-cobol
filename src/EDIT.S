@@ -128,10 +128,16 @@ EDHIGH EQU $AC00
 HDRBUF EQU EDHIGH
 PFXBUF EQU EDHIGH+40
 SHFBUF EQU EDHIGH+104
-NAMBUF EQU EDHIGH+184
-* the safe save's temporary name: FNBUF1 (at most
-* 15 typed) plus .T, length-prefixed
-ETMPNB EQU EDHIGH+204
+* NAMBUF and ETMPNB moved above PLLINE (+224, about
+* 80 bytes) on 2026-12-01 (DECISIONS 8.24): the file
+* browser answers with a pathname - LETTERS/X.COB,
+* /HD/WORK/X.COB - up to 64 characters, and the
+* twenty bytes they had held fifteen.
+* NAMBUF: a length byte and 64 characters, 66 bytes
+NAMBUF EQU EDHIGH+400
+* the safe save's temporary name: FNBUF1 (up to 64
+* once expanded) plus .T, length-prefixed: 67 bytes
+ETMPNB EQU EDHIGH+320
 
 * LOWBASE, $6000 since 2026-11-08 (was $8000, then
 * $7000): the menu loads EDIT with RUNLOW, like VM

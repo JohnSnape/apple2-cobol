@@ -77,6 +77,16 @@ C1START JSR C1SRC
  JMP C1NOSRC
 C1S1 JSR EMINIT
  STZ CMPPHS
+* NO FILES YET.  NFILES is in the handover block at
+* $1F00, so it outlives the compile that set it, and
+* FCSEL counts up from whatever it holds.  It was
+* never cleared: two programs with a SELECT each
+* compiled clean, and every later one stopped at its
+* first SELECT with error 17, TOO MANY FILES, until
+* the machine was restarted (2026-12-01, DECISIONS
+* 8.23).  Pass two only reads it, so pass one, which
+* counts, is where it starts again.
+ STZ NFILES
  STZ NOCC
  STZ TBOPEN
  LDA #$FF

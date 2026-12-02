@@ -70,6 +70,11 @@ COLD1 STZ SYSPFX
 * COMPILE asks for one by name (DECISIONS 8.22)
  STZ SRCLIN
  STZ SRCLIN+1
+* and no files counted: the compiler's SELECT count
+* is in the handover block too, and RAM keeps it
+* (the user, 2026-12-01 - DECISIONS 8.23).  Pass
+* one clears it again before every compile.
+ STZ NFILES
  JSR CLOCKUP
 * a turnkey disk runs its program, not the menu
  LDA TKNAME

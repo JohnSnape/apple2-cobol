@@ -1097,3 +1097,239 @@ The COBOL.OS screens match the ProDOS build's except the menu's item 9.
 `COBOL32.po`, which waits for the user along with 8.20 and 8.21.
 GETTING-STARTED/CH04.md still says option 5 answers `Nothing to compile
 - EDIT first`; that book is the user's to change.
+
+### 8.23 The compiler's file count is cleared **(user)**
+
+**Found 2026-12-01** while checking the four sample programs for the beta
+guide. In one session, MEDIA and LEADS (one `SELECT` each) compiled clean.
+FINANCE, compiled next, stopped at its only `SELECT` with
+`DATA DIVISION error 17 TOO MANY FILES (2 MAXIMUM)`. Compiled first after
+a boot, FINANCE was fine. After any two programs with a file, every later
+one failed until the machine was restarted.
+
+**Why.** `NFILES` is in the handover block (`CMPXFR+17`, `$1F17`), so it
+outlives the compile that set it, and `FCSEL` (CMPFILE.S) counts up from
+whatever it holds. `EMINIT` clears the other counts at the start of a
+compile but never this one, and nothing else did.
+
+**The user's call (2026-12-01):** clear it to 0 when the system starts.
+
+**Now.**
+- SYSBOOT clears `NFILES` beside `SRCSIG` and `SRCLIN`, because RAM survives
+  a reboot (the user's request).
+- COMPILE1 clears it at `C1S1`, the start of every compile, beside
+  `STZ CMPPHS`. The boot clear alone would not have helped: the failure
+  needs no reboot, only a third compile. Pass two only reads `NFILES`, so
+  pass one, which counts, is where it starts again.
+
+**Built 2026-12-01** with Merlin32 in both trees: COMPILE1 8,925 to 8,928
+bytes. COBOL.SYSTEM gained 3 bytes; its size also includes the file browser
+(8.24), built in the same run. `check.js` and `fwdref.js` report nothing new.
+
+**Tested 2026-12-01 in AppleWin, ProDOS build,** on a scratch copy of
+`COBOL800PD.po` with the new objects: MEDIA, LEADS and FINANCE compiled one
+after another in a single session, and all three `.OBJ` files were written.
+Before the fix the third always stopped with error 17. **The run was
+disturbed:** another session started its own AppleWin part way through.
+`aw.ps1` attaches to the first copy it finds, so some keystrokes and
+screenshots went to that emulator. The three `.OBJ` files on the test disk
+are the evidence. A clean rerun on both builds is still owed, as is a test
+of the boot clear on its own.
+
+**Not yet:** deploying to `COBOL32.po` and the 800K disks, which waits for
+the user.
+
+### 8.24 Choosing a file with the arrow keys **(user)**
+
+**The user's call (2026-12-01):** the word processor's Open prompt (WRITER,
+`WPDIR.S`, and the folders exercise in its chapter 21) goes on every COBOL
+prompt that names a file. It shows **one name at a time**. The arrows walk
+the files and folders in the current folder, RETURN opens the one showing,
+the left arrow goes up a level, and the name can still be typed. The user's
+answers to the three questions it raised:
+- **Left arrow:** while browsing, or with nothing typed, it goes up a
+  folder. Once a character is typed it erases, as it always has: on many
+  //e keyboards it is the only key that can. DELETE always erases, and a
+  browsed name becomes typed text to edit.
+- **Which prompts:** every one that names a file that is already there.
+  Not Save as, Export as, New name, New prefix, the blank disk's volume or
+  the printer slot.
+- **Both builds,** tested on both.
+
+**The prompts and what their arrows show:**
+
+| Prompt | Where | Types |
+|---|---|---|
+| `Program to compile?` | menu 5 (SYSMENU, UPROMPT) | `.COB` |
+| `Program to run?` | menu 6 | `.OBJ` |
+| `Open?` | EDIT ⌥-O (DOPEN) | `.COB`, `.SNP` |
+| `Data file to view?` | menu 7 (EDITVW) | `$04` data |
+| `Format/Report (.SNP) to place?` | EDIT ●-P F, R | `.SNP` |
+| `Procedure (.SNP) to place?` | EDIT ●-P P | `.SNP`, starting in `*/PROCS` |
+| `Query (.QRY) name?`, `Its dictionary (.DCT)?` | EDIT ●-P Q | `.QRY`; `.DCT` |
+| `Open?` | FORMAT ⌥-O (DOOPEN) | `.DCT`, `.MNU` |
+| `Open?`, `Dictionary?` | QUERY ⌥-O, ⌥-I | `.QRY`; `.DCT` |
+| `Open?`, `Dictionary?` | REPORT ⌥-O, ⌥-I | `.RPT`; `.DCT` |
+| `Copy which?`, `Delete which?`, `Rename which?` | Utilities 2, 3, 4 | every file |
+| `Program for the turnkey disk?` | Utilities 7 | `.OBJ` |
+
+The second question of a Copy or a Rename is a new name and is typed as
+before.
+
+**Where it lives: COBOL.SYSTEM.** `GETFN` and `GETFND` are at the end of
+SYSUTIL.S, entered at `$2019` and `$201C` (COBOLSYS.S, after `TOSYS` and
+`TOWRK`). EQUATES2 names them `XGETFN` and `XGETFD` for the overlays.
+- The library is full: it ends at `$5FFE` and EDIT loads at `$6000`.
+- The aux card cannot call ProDOS (GATE.S).
+- COBOL.SYSTEM sits at `$2000` under every overlay. Its vector table was
+  already the way an overlay calls it.
+- It went into SYSUTIL.S rather than a new file because check.js lists
+  COBOL.SYSTEM's files, and P:\COBOL's tools are not edited.
+
+**The contract is GETLN80's,** so each prompt changes one call and two
+loads:
+- SCRROW and SCRCOL say where to ask, A is the most the caller's buffer
+  holds, and ZPT2 points at that buffer.
+- X is a file type to list (0 = every file) and Y is a second type
+  (0 = none).
+- It answers Y = the length, with C=1 for ESC. RETURN on nothing is Y=0
+  with C=0, which every caller already reads as "never mind".
+- GETFND also takes ZPT1 pointing at a full pathname to start in. Only
+  EDIT's Place uses it, to start a procedure in `*/PROCS`.
+
+Callers:
+- COBOL.SYSTEM's UPROMPT takes a type in `UPT1`.
+- Utilities' copy adds `UNAMEF`, where `$FF` in `UPT1` means "type it".
+- EDIT adds `EPROMF` and `EPROMD`; EDIT's `EPROMP` is still the typed
+  Save as.
+- PROMPT.S adds `LINEFN` beside `LINEIN` for FORMAT, QUERY and REPORT.
+- REPORT adds `RPASKF`.
+
+**The answer is a pathname, and the prefix never changes:**
+- A file picked in the folder the question started in is its bare name,
+  exactly what a typist would have typed.
+- A file picked below that folder is a partial name (`WORK/HELLO.COB`),
+  which ProDOS puts the prefix in front of by itself.
+- Anywhere else it is the full name.
+- A typed name that has a slash of its own (`1/CUST`, `/HD/X`) is taken as
+  typed.
+
+Nothing else had to learn that the browser moved: Save, the object's name
+and RUN go on as before. The folder is drawn in front of the name, so the
+operator sees the whole answer. A path longer than the field shows its
+right-hand end.
+
+Changing the prefix was turned down. Every later Save and every data file
+a program opened would quietly go somewhere else.
+
+**How it reads the disk:**
+- The directory is read again on every arrow, two or three blocks, so a
+  disk swapped between keys is noticed rather than remembered wrong.
+- It reads through `IOBUF3` and closes only its own reference number, so
+  a tool with a file open keeps it.
+- Blocks go to `CATBLK`.
+- The folder being shown is in `CATPATH`.
+- The list is folders first, shown `NAME/`, then the files of the
+  caller's types. A folder between two files reads as an accident, so the
+  directory is walked twice, once per group.
+- The left arrow at a volume's top (`/COBOL`) rings the bell. Listing the
+  online volumes was not asked for.
+
+**Its variables live on text page 2, at `$0B00`-`$0BED`, not in the
+file.** As `DS` they made COBOL.SYSTEM 3,810 bytes. That fit the ProDOS
+build's `$3000` ceiling, but in the COBOL.OS build COBOL.SYSTEM must end
+below `$2E00`, where ERRBUF and the prefixes are, and it came out at
+`$2ECB`. Page 2's top is RECBIG (VIEW's records, a run's `QUERY ... OF`)
+and the compiler's staging. None of those is in use while a name is being
+asked for, and none keeps anything there from one use to the next.
+
+**Buffers that had to grow, or be respected:**
+- **EDIT's `NAMBUF`** held a length byte and fifteen characters. It and
+  `ETMPNB` (the safe save's name plus `.T`) moved above `PLLINE`, to
+  `EDHIGH+400` (66 bytes) and `EDHIGH+320` (67 bytes). EDIT's browsing
+  prompts take 64.
+- **Place's query and dictionary names** are written into the program
+  (`PLQNM`, `PLDNM`, 16 bytes). Those two prompts take 15, and a longer
+  pick rings the bell.
+- **REPORT's `RFNAME`** keeps fifteen, so its Open takes 15
+  (`RPASKF` sets `LIMAX` round the call).
+- **REPORT's dictionary** is kept as twelve characters, and `.DCT` is put
+  on afterwards. A picked `CUSTOMERS.DCT` has its suffix taken off first
+  (`RPNODC`), so it fits as a typed `CUSTOMERS` does.
+- The browser never writes more than the caller says it can hold. Too
+  long is the bell, not a cut-short name.
+
+**Built 2026-12-01** with Merlin32, in both trees, with 8.23's change in
+the same build:
+- COBOL.SYSTEM is 3,576 bytes (ends `$2DF8`, ceiling `$3000`), and
+  3,553 in COBOL.OS's (ends `$2DE1`, 31 bytes under its `$2E00` guard).
+- EDIT is 10,163 → 10,342. FORMAT is 11,957 → 12,017, ending `$AEF1`
+  with 271 to spare under `$B000`. QUERY is 4,613 → 4,677, REPORT
+  8,092 → 8,225, and UTIL 2,778 → 2,809.
+- `check.js` and `fwdref.js` show only what was there before: the SYMAUX
+  forward reference, and EQUATES2 near Merlin 8's limit (22,879 bytes
+  here, 23,470 in COBOL.OS's).
+- In the COBOL.OS tree, Utilities' UTILD.S is 23,994 bytes, six under
+  the 24,000 `check.js` allows a Merlin 8 PUT file. Its new comments are
+  therefore one line each, and the next change to it should split the
+  file first.
+
+**Tested 2026-12-01 in AppleWin, both builds,** on two new 800K disks
+(the system, PROCS and samples from `SUITEPD.po`, plus a `WORK` folder
+holding `HELLO.COB`, `CUST2.DCT`, `NOTES.RPT`, `BIG.QRY` and
+`DEEP/DEEP.COB`). 57 screens each.
+- **COMPILE after boot:**
+  - ↓ gives `PROCS/`, `WORK/`, `SKEL.COB`, then `PROCS/` again.
+  - ↑ from the start gives the last entry.
+  - RETURN on `WORK/` shows `WORK/` in front, and ↓ gives `WORK/DEEP/`
+    then `WORK/HELLO.COB`.
+  - ← goes back to the start. `SK` then ← leaves `S`.
+  - DELETE on a picked `SKEL.COB` leaves `SKEL.CO`. ESC goes back to the
+    menu.
+- **Compiling and running from WORK:** picking `WORK/HELLO.COB` compiles
+  it (`Compiled.  bytes: 16`, into `WORK/HELLO.OBJ`). RUN, by browsing to
+  `WORK/HELLO.OBJ`, prints `HELLO FROM WORK`.
+- **Typed names still work:** `WORK/DEEP/DEEP` compiles, and `RPTT`
+  runs.
+- **EDIT:**
+  - ⌥-O lists `SKEL.COB` then `CUSTSCR.SNP`, and opens `SKEL.COB` and
+    `WORK/HELLO.COB`; the header shows `/COBOL/WORK/HELLO.COB`.
+  - Place Procedure starts in `/COBOL/PROCS`: ↓ gives `DATES.SNP`.
+  - Place Query picks `BIGBAL.QRY` and `CUST.DCT` and places the
+    lines.
+- **VIEW** picks and lists `CUST.DAT`.
+- **FORMAT** opens `CUST.DCT`.
+- **QUERY** binds `CUST.DCT` and opens `BIGBAL.QRY`.
+- **REPORT** opens `LIST.RPT` and binds `WORK/CUST2.DCT`, shown as
+  `WORK/CUST2`.
+- **Utilities:**
+  - Delete and Rename list every file, folders first, and reach
+    `WORK/BIG.QRY`. ESC cancels, and Rename's `New name?` is typed.
+  - The turnkey question gives `RPTT.OBJ`; Copy lists every file.
+
+Every EDIT, FORMAT, QUERY and REPORT screen of the COBOL.OS run matches
+the ProDOS run's pixel for pixel. The menu differs only in its item 9,
+and Utilities in COBOL.OS's own screen and the clock.
+
+**Found by the test and fixed:** Place Procedure printed `/COBOL/PROCS/`
+in place of its question. The folder is expanded through ZPT1, which is
+STRPTR, and that was done after the question had been chosen. PLFMT now
+builds the folder first. The three `(.SNP) to place?` questions also got
+two spaces after the `?`: a picked name touched it.
+
+**Not changed, seen in the test:** a program compiled from a name longer
+than sixteen characters (`WORK/DEEP/DEEP.COB`) gets its object in the
+program prefix (`DEEP.OBJ`), by ESETNM's rule (EDITIO.S, 2026-11-11). So
+RUN `WORK/DEEP/DEEP` says `Overlay load failed`, while
+`WORK/HELLO.COB`'s object lands in `WORK`. Browsing makes such names
+easy to pick, so the rule may want a look. That is the user's call.
+
+**Turned down:**
+- **A list of names on the screen:** the user asked for one at a time,
+  and the screen behind the question stays as it was.
+- **Changing the ProDOS prefix as the operator browses** (above).
+- **Hiding folders that hold none of the wanted type:** that needs a walk
+  of every folder on every arrow.
+
+**Not yet:** a Merlin 8 build; the full regression; deploying to
+`COBOL32.po` and the 800K disks, which waits for the user.

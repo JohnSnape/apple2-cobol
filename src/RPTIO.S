@@ -22,7 +22,15 @@ RPDICT LDA #<MDCTQ
  STA STRPTR
  LDA #>MDCTQ
  STA STRPTR+1
- JSR LINEIN
+* the browser walks the .DCT files (8.24).  A
+* picked name ends .DCT and HDNAME keeps twelve
+* characters with the suffix put on afterwards, so
+* the suffix comes off first (RPNODC) - CUSTOMERS.DCT
+* fits as CUSTOMERS does when it is typed.
+ LDX #$49
+ LDY #0
+ JSR LINEFN
+ JSR RPNODC
  JSR CLRLINE
  LDA LIRES
  BNE RPDX
@@ -285,7 +293,7 @@ RPOPEN LDA #<MOPENQ
  STA STRPTR
  LDA #>MOPENQ
  STA STRPTR+1
- JSR RPASKN
+ JSR RPASKF
  BCS RPOX
  LDA #$4C
  JSR RPSFX
@@ -386,7 +394,7 @@ RPEN1 JMP RPERR
 * ---- RPASKN: ask for a name -> RFNAME -----------
 * out: C=1 if nothing was typed or ESC
 RPASKN JSR LINEIN
- JSR CLRLINE
+RPAK0 JSR CLRLINE
  LDA LIRES
  BNE RPANO
  LDA LLEN
@@ -405,6 +413,48 @@ RPAN2 LDA LBUF-1,X
  RTS
 RPANO SEC
  RTS
+
+* ---- RPASKF: RPASKN for Open, with the browser ---
+* The arrows walk the .RPT files (8.24).  RFNAME
+* keeps fifteen characters, so the browser is told
+* fifteen and refuses a longer pick with the bell
+* rather than have it cut short; LIMAX goes back to
+* 38 for every other question.
+RPASKF LDA #15
+ STA LIMAX
+ LDX #$4C
+ LDY #0
+ JSR LINEFN
+ LDA #38
+ STA LIMAX
+ JMP RPAK0
+
+* ---- RPNODC: a .DCT on the end of LBUF comes off -
+RPNODC LDA LLEN
+ CMP #5
+ BCC RPNDX
+ TAX
+ LDA LBUF-4,X
+ CMP #$2E
+ BNE RPNDX
+ LDA LBUF-3,X
+ AND #$DF
+ CMP #$44
+ BNE RPNDX
+ LDA LBUF-2,X
+ AND #$DF
+ CMP #$43
+ BNE RPNDX
+ LDA LBUF-1,X
+ AND #$DF
+ CMP #$54
+ BNE RPNDX
+ DEX
+ DEX
+ DEX
+ DEX
+ STX LLEN
+RPNDX RTS
 
 * ---- RPSETN: RFNAME -> RPNAME, for row 0 --------
 * without the suffix, if one was typed

@@ -80,7 +80,16 @@ PLCX RTS
 * two pieces: 1 the data, 2 the paragraphs.  Its
 * default is the data above PROCEDURE DIVISION and
 * the paragraphs below it.
-PLFMT LDA #<MPLSNP
+* A procedure's browser starts in */PROCS (PLPDIR,
+* 8.24).  That is built FIRST: PXSVC is handed it
+* through ZPT1, which is STRPTR, so building it after
+* the question was chosen printed the folder's name
+* in place of the question (found in AppleWin,
+* 2026-12-01).
+PLFMT LDA PLPRC
+ BEQ PLFM0
+ JSR PLPDIR
+PLFM0 LDA #<MPLSNP
  LDX #>MPLSNP
  LDY PLRPT
  BEQ PLFM1
@@ -92,8 +101,25 @@ PLFMT LDA #<MPLSNP
  LDX #>MPLPS
 PLFM1 STA STRPTR
  STX STRPTR+1
- JSR EPROMP
- BCC PLF2
+* The browser walks the .SNP files (8.24).  A
+* procedure's start in */PROCS, the library, so the
+* arrows show the library: */PROCS/ is expanded
+* into FNBUF1 and handed over as the folder to
+* start in.  What comes back is a name in PROCS,
+* which PLPFX puts */PROCS/ in front of as it did
+* for a typed one, or a full name it leaves alone.
+ LDA PLPRC
+ BEQ PLFM2
+ LDA #64
+ LDX #$48
+ LDY #0
+ JSR EPROMD
+ BRA PLFM3
+PLFM2 LDA #64
+ LDX #$48
+ LDY #0
+ JSR EPROMF
+PLFM3 BCC PLF2
  RTS
 * NAME.SNP, whatever suffix was typed
 PLF2 JSR VWFNAM
@@ -191,6 +217,24 @@ PLPF2 LDA SPROCS,X
  LDX #0
  JSR PXSVC
 PLPFXX RTS
+
+* ---- PLPDIR: FNBUF1 <- */PROCS/, expanded --------
+* The folder the browser starts in for a procedure
+* (8.24): the same */PROCS/ PLPFX puts in front,
+* expanded to the boot volume's full name.
+PLPDIR LDX #7
+PLPD1 LDA SPROCS,X
+ STA FNBUF1+1,X
+ DEX
+ BPL PLPD1
+ LDA #8
+ STA FNBUF1
+ LDA #<FNBUF1
+ STA ZPT1
+ LDA #>FNBUF1
+ STA ZPT1+1
+ LDX #0
+ JMP PXSVC
 
 * ---- PLDEF: the piece that fits here -> PLWANT --
 PLDEF LDA #1
@@ -453,7 +497,15 @@ PLQRY LDA #<MPLQ
  STA STRPTR
  LDA #>MPLQ
  STA STRPTR+1
- JSR EPROMP
+* The browser walks the .QRY files, then the .DCT
+* files for the second question (8.24).  Fifteen
+* characters at most: both names are written into
+* the program (PLQNM, PLDNM), so a picked name
+* longer than that is refused with the bell.
+ LDA #15
+ LDX #$4D
+ LDY #0
+ JSR EPROMF
  BCC PLQ1
  RTS
 * keep the query's name: NAMBUF is used again
@@ -466,7 +518,10 @@ PLQ2 LDA NAMBUF,X
  STA STRPTR
  LDA #>MPLD
  STA STRPTR+1
- JSR EPROMP
+ LDA #15
+ LDX #$49
+ LDY #0
+ JSR EPROMF
  BCC PLQ3
  RTS
 PLQ3 LDX NAMBUF
@@ -692,10 +747,11 @@ PLDTAB DA MPLR
  DA MPLA
  DA MPLRD
  DA MPLRP
-MPLRS DFB 23
- ASC 'Report (.SNP) to place?'
-MPLPS DFB 26
- ASC 'Procedure (.SNP) to place?'
+* a space after the ? - the answer used to touch it
+MPLRS DFB 25
+ ASC 'Report (.SNP) to place?  '
+MPLPS DFB 28
+ ASC 'Procedure (.SNP) to place?  '
 SPROCS ASC '*/PROCS/'
 MPLRD DFB 36
  ASC 'D)ata or P)aragraphs?  RETURN = Data'
@@ -709,8 +765,8 @@ MPLA DFB 44
  ASC 'R)ecord, P)aint or A)ccept?  RETURN = Accept'
 SPROC DFB 18
  ASC 'PROCEDURE DIVISION'
-MPLSNP DFB 23
- ASC 'Format (.SNP) to place?'
+MPLSNP DFB 25
+ ASC 'Format (.SNP) to place?  '
 MPLQ DFB 20
  ASC 'Query (.QRY) name?  '
 MPLD DFB 25

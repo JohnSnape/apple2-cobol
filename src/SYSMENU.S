@@ -215,6 +215,9 @@ DOQRY LDA #<QRYNAME
 * by an earlier session is ever compiled.
 DOCMP JSR SRCOK
  BCC DCM2
+* the arrows walk the .COB files (8.24)
+ LDA #$47
+ STA UPT1
  LDA #<SCMP
  STA STRPTR
  LDA #>SCMP
@@ -326,7 +329,10 @@ DORPT LDA #<RPTNAME
 * The question goes under the menu, not over it:
 * UPROMPT's row and column are variables, set here
 * and put back for the Utilities screen.
-DORUN LDA #<SRUN
+* the arrows walk the .OBJ files (8.24)
+DORUN LDA #$4A
+ STA UPT1
+ LDA #<SRUN
  STA STRPTR
  LDA #>SRUN
  STA STRPTR+1

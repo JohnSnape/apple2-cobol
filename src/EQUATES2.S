@@ -592,6 +592,13 @@ UTLBASE EQU $A000
 * fixed addresses just past TKNAME (COBOLSYS.S)
 XTOSYS EQU $2013
 XTOWRK EQU $2016
+* and the file browser, for every overlay's Open-
+* type question (GETFN/GETFND, SYSUTIL.S - 8.24).
+* GETLN80's contract, plus X/Y = the file types to
+* list (0 = every file / none); XGETFD also takes
+* ZPT1 -> the full pathname to start in
+XGETFN EQU $2019
+XGETFD EQU $201C
 
 * ---- system ----
 MLI EQU $BF00

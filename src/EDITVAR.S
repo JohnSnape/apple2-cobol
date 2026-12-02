@@ -59,6 +59,12 @@ EOPOK DFB 0
 OPP DS 2
 OREM DS 2
 * NAMBUF and ETMPNB too - EDHIGH in EDIT.S
+* EPROMF's: browse or not, the two file types the
+* arrows walk, and the longest answer (8.24)
+EPBR DFB 0
+EPT1 DFB 0
+EPT2 DFB 0
+EPMAX DFB 0
 
 * If EDEND ever passes $9800 the code has grown
 * into the ring.  Check it after every assembly.

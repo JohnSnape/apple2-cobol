@@ -154,6 +154,37 @@ LISC CMP #$43
  JMP LII
 LISX JMP LII
 
+* ---- LINEFN: LINEIN for a file that is there ----
+* The Open and Dictionary questions (DECISIONS 8.24):
+* the same row-23 question, but the answer is read
+* by the file browser in COBOL.SYSTEM (XGETFN), so
+* the arrows walk the folders and the files of type
+* X and Y (0 = every file / none), RETURN goes into
+* a folder and the left arrow comes back out.  It
+* answers as LINEIN does - LBUF/LLEN, LIRES 0 or 1
+* and the carry - but never 2: a file question takes
+* no Open-Apple commands, and never did usefully.
+LINEFN STX LFT1
+ STY LFT2
+ JSR CLRLINE
+ LDA #23
+ STA SCRROW
+ STZ SCRCOL
+ STZ SCRATR
+ JSR PUTS
+ LDA #<LBUF
+ STA ZPT2
+ LDA #>LBUF
+ STA ZPT2+1
+ LDX LFT1
+ LDY LFT2
+ LDA LIMAX
+ JSR XGETFN
+ STY LLEN
+ BCS LFESC
+ JMP LIRET
+LFESC JMP LIESC
+
 * ---- GETCHORD: key -> CHKEY, CHMOD ----
 * CHMOD bit7 = Open-Apple, bit6 = Solid-Apple.
 * READMOD is called straight off the poll, before
@@ -269,4 +300,7 @@ ATDIG DFB 0
 * prompt but FORMAT's menu text, which sets 72 for
 * the one answer and puts 38 back (FMTMNU.S)
 LIMAX DFB 38
+* LINEFN's two file types
+LFT1 DFB 0
+LFT2 DFB 0
 LBUF DS 74
