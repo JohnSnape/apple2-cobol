@@ -30,3 +30,8 @@ tools/emu/print-*.txt
 *.po
 *.dsk
 *.2mg
+
+# ---- the beta documents: the .md is the source ----
+# (generated .txt and .pdf copies stay local)
+BETA/*.txt
+BETA/*.pdf
