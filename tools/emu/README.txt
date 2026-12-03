@@ -146,3 +146,15 @@ Expected:
 
 AppleWin is D:\AppleWin1.32.0.0, image COBOL32.po, settings in
 applewin-cobol.ini (-conf).  cp2 is D:\cp2_1.2.0_win-x64_sc\cp2.exe.
+awq.ps1       2026-12-03: AppleWin WITHOUT the focus, the mouse or the clipboard,
+              so it can run while the PC is in use.  -Img disk.po -Seq
+              "start|b|w:10|k:5|o:S|a:UP|s:out.png|stop"; its header lists
+              the steps.  Use a copy of a disk
+crt1.cob      CRT STATUS after every kind of ACCEPT; Q at the FROM KEY prompt
+              goes on to the fields
+crt2.cob      numbers, FROM DATE, FROM MENU "SALES" (needs SALES.MNU), then a
+              subscript error on purpose: OA-T at the menu after it is plain T
+crt3.cob      no CRT STATUS clause: OA-S types S
+EDITOR.cob    EDIT in COBOL (DECISIONS 8.25).  Compile it from a file, not by
+              pasting; it makes EDITOR.WRK itself
+EDITOR-guide.md  its section of the beta guide, taken out while it is off the beta disk
