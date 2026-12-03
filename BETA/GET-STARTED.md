@@ -95,7 +95,10 @@ Press a number; no RETURN is needed. Each option comes back to this menu when it
 | **RETURN** | Answers a question. |
 | **ESC** | Cancels a question, or leaves the screen you are on. ESC never deletes or saves anything. |
 | **←** or **DELETE** | While typing an answer, erases the last character. |
+| **↑ ↓** | At a question that asks for an existing file, show the files one at a time. |
 | **OA-** *letter* | A command, such as OA-S to save or OA-O to open. Each screen lists its commands along the bottom. |
+
+**Choosing a file instead of typing its name.** When a question asks for a file that is already on the disk, such as `Open?` or `Program to run?`, press **↓** or **↑**. The names appear one at a time, folders first, and RETURN takes the one showing. COMMANDS.md, section 1, has the details.
 
 Letters may be typed in either case. Commands, file names and one-letter answers are all treated as capitals.
 
@@ -211,6 +214,7 @@ A ProDOS name is at most fifteen characters, including the suffix. It starts wit
 - **The sample programs** at the end of this guide. Compile and run each one, then open it in the editor and change it.
 - **COMMANDS.md**, every option, key and prompt in the system.
 - **REFERENCE.html**, the COBOL language: every statement and clause, with its limits, the compiler's error messages and the run-time messages.
+- **The Apple keys in your own programs.** `CRT STATUS IS` tells a program which key ended an `ACCEPT`, including OA- and SA- commands and the arrows. See *The Apple command keys* in REFERENCE.html.
 - **The procedure library.** In the editor, SA-P and then P places ready-made paragraphs for dates, text, screens, money and amounts in words. COMMANDS.md lists them.
 
 ---
@@ -225,7 +229,7 @@ This is a beta. These are known gaps; you do not need to report them.
 - `NOT AT END`, `NOT INVALID KEY`, `NOT ON SIZE ERROR`, `ACCEPT ... ON EXCEPTION`;
 - `PERFORM ... VARYING ... AFTER`, `WITH TEST AFTER`;
 - `STRING`, `UNSTRING`, `INSPECT`;
-- `CRT STATUS`, `CURRENCY SIGN`, `DECIMAL-POINT IS COMMA`;
+- `CURRENCY SIGN`, `DECIMAL-POINT IS COMMA`;
 - an `88` level with more than one value, and an `EVALUATE` `WHEN` with more than one value;
 - continuation lines, and literals over 40 characters.
 
@@ -241,7 +245,7 @@ Some things are left out by design, such as indexed files, `CALL`, the `SORT` ve
 
 ## Reporting a problem
 
-**[Where to send reports: fill this in before the guide goes out.]**
+Send reports to the person who sent you the beta disk.
 
 For each problem, please send:
 
@@ -257,7 +261,7 @@ A problem you can make happen twice is worth twice as much as one that happened 
 
 ## The sample programs
 
-The disk holds four sample programs. Each one compiles and runs as it is. Open one in the editor with OA-O to read it, or compile it straight from the menu: choose **5** with the editor empty and type the name.
+The disk holds four sample programs. Each one compiles and runs as it is. Open one in the editor with OA-O to read it, or compile it straight from the menu: choose **5** with the editor empty, and type the name or find it with ↓.
 
 | Program | What it is | Data file |
 |---|---|---|

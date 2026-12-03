@@ -18,7 +18,7 @@ Every question that takes a typed answer works the same way. These include file 
 | **ESC** | Cancels. Nothing is opened, saved, deleted or changed. |
 | **←** | Erases the last character. |
 | **DELETE** | Erases the last character, the same as ←. |
-| other control keys, → ↑ ↓ | Ignored. |
+| other control keys, → ↑ ↓ | Ignored, except where the question asks for an existing file (below). |
 
 The questions on the bottom line of FORMAT, QUERY and REPORT take two more keys:
 
@@ -30,6 +30,36 @@ The questions on the bottom line of FORMAT, QUERY and REPORT take two more keys:
 **File names.** A name may be typed without its suffix; the tool adds the one it needs, so `CUST` means `CUST.DCT` to FORMAT. Utilities takes names exactly as written. A name may start with a prefix name: `1/CUST.DAT` is `CUST.DAT` in prefix 1 (see 10, *Prefixes*). A name that breaks ProDOS's rules is refused with `Bad file name`.
 
 **Yes/no questions** take Y or N. **Pick-one questions** such as `Place F)ormat, Q)uery, R)eport or P)rocedure?` take the letter before the `)`, and ESC cancels them.
+
+### Choosing a file with the arrow keys
+
+Where a question asks for a file that is already on the disk, the arrows show what is there, **one name at a time**. The name can still be typed.
+
+| Key | What it does |
+|---|---|
+| **↓ / ↑** | The next or the previous name. Folders come first and end with a `/`, then the files the question is about. After the last name comes the first. |
+| **RETURN** | On a file, takes it. On a folder, goes into it. |
+| **←** | While browsing, or with nothing typed, goes up a folder. At the top of the disk it rings the bell. Once you have typed a character it erases, as usual. |
+| **DELETE** | Erases the last character, so a name found with the arrows can be changed. |
+| **ESC** | Cancels. |
+
+| Question | What the arrows show |
+|---|---|
+| `Program to compile?` | `.COB` |
+| `Program to run?`, `Program for the turnkey disk?` | `.OBJ` |
+| `Open?` in EDIT | `.COB` and `.SNP` |
+| `Open?` in FORMAT | `.DCT` and `.MNU` |
+| `Open?` in QUERY and in REPORT | `.QRY`; `.RPT` |
+| `Dictionary?`, `Its dictionary (.DCT)?` | `.DCT` |
+| `Query (.QRY) name?` | `.QRY` |
+| `Format (.SNP) to place?`, `Report (.SNP) to place?` | `.SNP` |
+| `Procedure (.SNP) to place?` | `.SNP`, starting in the `PROCS` folder |
+| `Data file to view?` | data files |
+| `Copy which?`, `Delete which?`, `Rename which?` | every file |
+
+Questions that ask for a **new** name, such as `Save as?`, `Export as?` and `New name?`, are always typed.
+
+Choosing a file in another folder does not change the prefix. A name too long for the question rings the bell.
 
 ---
 
@@ -161,7 +191,7 @@ Instead of placing them, a program may say `COPY DATES.` in both places, and the
 
 **With nothing in the editor,** for example just after starting or after VIEW, it asks `Program to compile?`:
 
-- type a name to compile it from the disk; a bare name means `.COB`;
+- type a name to compile it from the disk, or find it with the arrows; a bare name means `.COB`;
 - ESC goes back to the menu;
 - after compiling a program from the disk, the next option 5 asks again.
 
@@ -370,7 +400,7 @@ ESC) Back to the menu
 |---|---|---|
 | **1** | | Lists the current prefix: name, type and size in blocks. `Press any key ...` after each screenful. |
 | **2** | `Copy which?`, `New name?` | Copies a file, keeping its type. The new name may be on another disk: `/BACKUP/CUST.DAT`. |
-| **3** | `Delete which?` | Deletes the file. Type the name exactly, suffix included. ESC cancels. |
+| **3** | `Delete which?` | Deletes the file. Type the name exactly, suffix included, or find it with the arrows. ESC cancels. |
 | **4** | `Rename which?`, `New name?` | Renames a file. |
 | **5** | `No clock.  MM/DD/YY?`, `Time      HH:MM?` | Sets the date and time. On a machine with a clock, the clock's time returns at the next disk operation. |
 | **6** | `Printer slot (1-7)?` | Sets the printer's slot. 0 means no printer. Saved for the next start. |
