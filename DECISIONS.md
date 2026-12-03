@@ -1139,6 +1139,12 @@ of the boot clear on its own.
 **Not yet:** deploying to `COBOL32.po` and the 800K disks, which waits for
 the user.
 
+**Clean rerun 2026-12-02, both builds,** with nothing else typing: on the
+ProDOS build MEDIA, LEADS and FINANCE compiled in one session; on COBOL.OS
+those three, then EDITAID and EDITOR (two files). A deliberate mistake after
+them gave error 15 at its own line, not error 17. The boot clear has still
+not been tested on its own.
+
 ### 8.24 Choosing a file with the arrow keys **(user)**
 
 **The user's call (2026-12-01):** the word processor's Open prompt (WRITER,
@@ -1333,3 +1339,137 @@ easy to pick, so the rule may want a look. That is the user's call.
 
 **Not yet:** a Merlin 8 build; the full regression; deploying to
 `COBOL32.po` and the 800K disks, which waits for the user.
+
+### 8.25 EDIT, written in its own COBOL **(user)**
+
+**2026-12-02, rewritten 2026-12-03.** The user asked for a COBOL program that
+replicates EDIT. The first version turned the Apple keys into Control keys.
+The user then pointed at KEYS.md, which had `CRT STATUS` designed but not
+built, and said to build it (8.26). `EDITOR.cob` now has **EDIT's own keys**:
+475 lines, 4,858 of the 4,864 bytes of p-code, in `tools/emu/progs`.
+
+**Design, and why:**
+- **The text is a linked list in a relative file,** `EDITOR.WRK`, one line
+  to a 128-byte record. Tables are limited to eight of 1,024 bytes each, so
+  a program of any length cannot be held in memory. Inserting or deleting
+  changes a few record numbers and moves no text. Unused records and the
+  clipboard are chains in the same file, so the clipboard and the text last
+  from one run to the next.
+- **Saved files are 81-byte records,** 80 columns and a RETURN. EDIT and
+  COMPILE read that unchanged.
+- **The keys are one `EVALUATE`** on the `CRT STATUS` item: `"3S"`, `"4D"`,
+  `"6^"`. This replaced the first version's packed-decimal trick for making
+  control characters, and **EDITAID**, the companion program that learned
+  eight keys. EDITAID is gone.
+- **Two characters are still learned,** RETURN (to end a saved line) and
+  DELETE (the checkerboard that marks the cursor), because a literal cannot
+  hold them. EDITOR asks for both when it makes `EDITOR.WRK`, on its first run
+  or after the machine was turned off with it running.
+- **A variable row.** `AT LINE` takes a number, not a data name. EDITOR
+  displays at line 2, then does an empty `DISPLAY` for each row down.
+- **Constants as data items** (`ONE`, `NIL`, `YES`): a test against an item
+  is 8 bytes of p-code and against a literal 13.
+- **475 lines,** because a plain 128K machine's editor and compiler take 512.
+  Short statements share a line, which also saves the 3-byte `LINE` each
+  source line costs.
+
+**Trade-offs taken:** no Print, no Place, no VIEW, no file browser. A selected
+line shows `>` in column 1 since DISPLAY has no inverse. There are 6 bytes of
+code left, so nothing can be added without taking something out.
+
+**It cannot open what EDIT saves.** Those files have record length 0 (file
+status 37). The user asked whether `.COB` files should be fixed at 80. That
+would fix it, and needs EDIT to write 81-byte records; a program takes
+about twice the disk space (the first EDITOR.COB: 20,985 bytes against
+40,662). **The user's call; EDIT is not changed.**
+
+**Tested in AppleWin:** every key; keys that mean nothing, which are ignored;
+select, copy, cut and paste across pages; paging; Go to line, and cancelling
+it; Save, cancelling it, and Open; errors 35 and 37; New with its question;
+leaving and resuming; recovery after a power-off. EDITOR opened its own
+source, cut and pasted lines back, saved it under another name, and the copy
+was byte for byte the same and compiled to the same object. EDIT opened that
+copy.
+
+**Known weaknesses:**
+- When the disk fills during Open, the text ends in a line that was never
+  written. Copy and Save on a full disk report it and lose nothing.
+- Turning the machine off with EDITOR running can leave blocks marked used
+  that belong to no file (120 in the test, after a 475-line program). ProDOS
+  updates a file's entry only when the file is closed.
+
+**Put on the beta disk 2026-12-03, and taken off the same day** (both the
+user's call; see the end of this entry). It was there as `.COB` and `.OBJ`.
+`COBOL800PD.po` got all eleven system files of this build at the same time, so
+it also has 8.23 and 8.24. EDITAID came off it. The disk was made on a copy
+that was never booted; `EDITOR.OBJ` was compiled on a second copy. The four
+samples, the guide's sample sessions, its first program and the file browser
+were checked on that second copy. The disk before this is
+`COBOL800PD-before-crtstatus-2026-12-03.po`. The BETA guides describe the new
+disk. `COBOL32.po` and the COBOL.OS 800K disk are unchanged.
+
+**Seen in that test:** keys typed while EDITOR redraws after RETURN are lost,
+because the machine holds one key. The guide said to pause.
+
+**Off the beta disk for now, later on 2026-12-03 (user).** `EDITOR.COB` and
+`EDITOR.OBJ` were deleted from `COBOL800PD.po`. Nothing else on it changed, so
+the new system files and `CRT STATUS` stay. The guide's EDITOR section came out
+with it and is kept in `tools/emu/progs/EDITOR-guide.md`, beside the source, for
+when it goes back. The disk with EDITOR on it is
+`COBOL800PD-with-editor-2026-12-03.po`. The guide the
+testers get now gives an address for problem reports. The copy on GitHub
+leaves it out (the user's call): a Git filter in this clone's own
+configuration, `no-address`, changes that one line on the way in.
+
+### 8.26 `CRT STATUS IS`: the Apple keys reach a program **(user)**
+
+**2026-12-03.** KEYS.md designed this in August and built the library's half.
+Nothing in the language could turn it on. Now `SPECIAL-NAMES. CRT STATUS IS
+item.` does, in both builds. KEYS.md section 6 is the contract.
+
+**Design, and why:**
+- **One new opcode, `$9A KEYST item`,** at the front of the program. It keeps
+  the item's address in the VM and sets `KEYCMD`. The design had put it in the
+  `ENTER` prologue; an opcode of its own costs 3 bytes only in a program that
+  has the clause, and changes no object already compiled.
+- **It comes after the VALUE clauses,** so the item keeps its own VALUE until
+  the first `ACCEPT`.
+- **`QUERY STATUS` and `CRT STATUS` share one routine** in the compiler
+  (`QSCL`), with a name slot each.
+- **Error 52, `CRT STATUS NEEDS A PIC XX ITEM`.** The VM stores two bytes
+  without looking, so an item of another size would have its neighbour
+  overwritten. Like `QUERY STATUS`'s, this error and 15 (not declared) are
+  reported at the PROCEDURE DIVISION line, where the item is looked up.
+- **`FROM KEY` and `FROM MENU` fill it too.** The design said `ACCEPT` only. A
+  full-screen program reads single keys, and without this it could not tell
+  OA-S from S. There is no field to end, so the first character needed two
+  more values: `6` for a key that types nothing, a space for one that does.
+- **The arrows and DELETE become `<` `>` `^` `v` `-`** in the second
+  character. A COBOL literal cannot hold `$0B`. The small `v` cannot be a
+  letter, because letters are always capitals there.
+- **An `ACCEPT` ended by ESC or an Apple key keeps what was typed.** KEYS.md
+  said "nothing accepted", but that is the library's carry flag; the VM had
+  always stored the text after ESC. Changing it would have changed programs
+  already written.
+
+**Trade-offs taken:** 177 bytes of VM for every program, used or not (7,685 now,
+with 509 spare). `ON EXCEPTION` is still not built, since testing the item does the
+same. Other control keys with an Apple key (OA-RETURN, OA-TAB) put their own
+code in the second character, which a program cannot write as a literal.
+
+**A bug found on the way: `KEYCMD` was never cleared.** Memory is not zero at
+power-on, and nothing set it. It has only ever been right by luck. It is now
+cleared at startup, before each run, at STOP RUN and on a run-time error, so
+one program's clause cannot change the next program or the system's prompts.
+
+**Tested in AppleWin, both builds** (`crt1.cob`): every kind of `ACCEPT` with
+RETURN, ESC, TAB, the arrows, DELETE, Control letters and each Apple key.
+**On the ProDOS build also:** `crt2.cob` (numbers, a menu, a run-time error, after
+which OA-T at the menu's prompt is a plain t), `crt3.cob` (no clause: OA-S types
+S), errors 15, 50 and 52, and `qverb`, `conds`, `caseup`, `money` and `envok`
+again. **Not tested:** a real machine, a Merlin 8 build, the full regression, a
+joystick with its buttons held, and the boot-time clear on its own.
+
+**A new test driver, `tools/emu/awq.ps1`,** posts keys to AppleWin's own window.
+It needs neither the focus nor the clipboard, so it can run while the user is
+working. `aw.ps1` needs both.

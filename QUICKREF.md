@@ -91,7 +91,8 @@ text: words, numbers and punctuation are all skipped.
 | `QUERY STATUS IS` | ✔ | a two-digit code after every `QUERY` |
 | `CURRENCY SIGN IS` | ✘ | error 50 — wanted (FIXLIST B) |
 | `DECIMAL-POINT IS COMMA` | ✘ | error 50 — wanted |
-| `CLASS`, `CRT STATUS`, `CONSOLE IS` | ✘ | error 50 |
+| `CRT STATUS IS` | ✔ | a two-character item that says how each `ACCEPT` ended and with which key. It turns the Apple keys on for this program — see The Apple command keys. Error 52 if the item is not `PIC XX` (2026-12-03) |
+| `CLASS`, `CONSOLE IS` | ✘ | error 50 |
 | `INPUT-OUTPUT SECTION` | ✔ | |
 | `FILE-CONTROL` | ✔ | |
 | `SELECT [OPTIONAL] ... ASSIGN TO "path"` | ✔ | two files at most. `TO` may be left out |
@@ -251,12 +252,12 @@ All of it is exact decimal. There is no floating point and none is coming.
 | `ACCEPT ... AT LINE n COLUMN n` | ✔ | Into a file name: 64 characters at most, no beep |
 | `ACCEPT ... FROM DATE / TIME` | ✔ | `$85` |
 | `ACCEPT ... FROM DAY` | ✘ | not built yet |
-| `ACCEPT ... FROM KEY` | ✔ | one keystroke, not shown, as typed. A digit into a number is its value (2026-11-11) |
+| `ACCEPT ... FROM KEY` | ✔ | one keystroke, not shown, as typed. A digit into a number is its value (2026-11-11). With a `CRT STATUS` item, the status names the arrows, DELETE, and any key pressed with Control or an Apple key |
 | `ACCEPT ... FROM MENU "NAME"` | ✔ | clears the screen, draws `NAME.MNU` (centred if it was saved so), waits for one of its keys. The compiler reads the `.MNU` and builds it into the program. `$8E` |
 | `ACCEPT ... FROM PREFIX n` | ✔ | the prefix `n/` (0-9) as text, `/HD/DATA/` |
 | `SET PRINTER TO SCREEN` / `TO PAPER` | ✔ | where `DISPLAY ... UPON PRINTER` goes. On the screen, a page at a time — see below. `$8C` |
 | `SET PREFIX n TO "path"` / item | ✔ | `n` is 0-9; `*/` cannot be set. `$8D` |
-| `ACCEPT ... ON EXCEPTION` | ✘ | not built yet: error 12 at the `ON`. `ACCEPT ... FROM KEY` reads command keys instead |
+| `ACCEPT ... ON EXCEPTION` | ✘ | not built yet: error 12 at the `ON`. Test the `CRT STATUS` item instead |
 
 > **The screen is two halves and a program picks one.** The console scrolls,
 > wraps, and has a cursor that advances. `AT LINE n COLUMN n` has coordinates
@@ -455,25 +456,41 @@ with the line in the book: `at line 10, COPY book line 2`.
 Two more errors, not COPY's: **49** `PROGRAM AND DATA OVER 7,680 BYTES` —
 the object and its WORKING-STORAGE must fit between `$9200` and the file
 buffers at `$B000`; and **50** `NOT PART OF THIS COBOL` — a clause, section or
-level this compiler does not have.
+level this compiler does not have. **52** `CRT STATUS NEEDS A PIC XX ITEM` —
+its item must be two characters of text or a group of two bytes.
 
 ---
 
 ## The Apple command keys
 
-**Not written yet** — `CRT STATUS IS` is error 50 until it is (FIXLIST B).
-The runtime keeps the two bytes below; the clause that names a field for them
-is what is missing. As designed, `SPECIAL-NAMES. CRT STATUS IS ws-item.`
-gives you a two-character field that says how the last `ACCEPT` ended:
+`SPECIAL-NAMES. CRT STATUS IS ws-item.` names a two-character item. After
+every `ACCEPT` the operator answers, it says how that `ACCEPT` ended and with
+which key (2026-12-03).
 
-| First character | |
+| First character | How it ended |
 |---|---|
 | `"0"` | RETURN |
 | `"1"` | ESC |
 | `"2"` | TAB |
-| `"3"` | Open-Apple + the key in the second character |
-| `"4"` | Solid-Apple |
-| `"5"` | both |
+| `"3"` | Open-Apple and the key in the second character |
+| `"4"` | Solid-Apple and that key |
+| `"5"` | both Apple keys and that key |
+| `"6"` | `FROM KEY` and `FROM MENU` only: an arrow, DELETE, or Control and the letter in the second character |
+| a space | `FROM KEY` and `FROM MENU` only: an ordinary character. The second is a space too |
+
+The second character is the key as a capital letter, or a space. The arrows
+and DELETE have signs of their own, since a program cannot write their codes
+in a literal:
+
+| | ← | → | ↑ | ↓ | DELETE |
+|---|---|---|---|---|---|
+| on its own | `"6<"` | `"6>"` | `"6^"` | `"6v"` | `"6-"` |
+| with Open-Apple | `"3<"` | `"3>"` | `"3^"` | `"3v"` | `"3-"` |
+
+The `v` is a small one. OA-V is `"3V"`, so the two are never confused.
+
+After ESC or an Apple key, the item being accepted holds whatever had been
+typed. `ACCEPT ... FROM DATE`, `TIME` and `PREFIX` leave the status alone.
 
 ```cobol
        01  KEY-STATUS.

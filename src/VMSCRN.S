@@ -350,6 +350,7 @@ VAA0 STA DSLEN
  JSR VACZ2
  JSR DSACC
  STZ SCRATR
+ JSR VKSTO
  JSR VACZ2
  JMP VAC0
 * a number: into VMTXT, then de-edited like VACC's
@@ -382,6 +383,7 @@ VAA4 STA DSLEN
  STA ZPT2+1
  JSR DSACC
  STZ SCRATR
+ JSR VKSTO
  JMP VAC1T
 
 * ACCEPT into a field, then de-edit if the field is
@@ -439,6 +441,7 @@ VACL2 LDA VMCASE
  JSR CONGETLN
 * off again at once: no other line is a file name
  STZ CGWARN
+ JSR VKSTO
 * the closing CR inside CONGETLN may scroll, and a
 * scroll moves ZPT2 - so the field address is put
 * back before the rest of it is filled with spaces,
@@ -514,6 +517,7 @@ VAC1 LDA #<VMTXT
  STA ZPT2+1
  LDA #20
  JSR CONGETLN
+ JSR VKSTO
 VAC1T STY VMTLEN
  LDA #<VMTLEN
  STA ZPT1
@@ -783,6 +787,7 @@ VSPP DFB 1
 * digit is its value.
 VAFK JSR WAITKEY
  AND #$7F
+ JSR VKEY
  LDX VMCASE
  BEQ VAFK1
  JSR VMUP
@@ -790,6 +795,106 @@ VAFK1 STA VMTXT
  LDA #1
  STA VMTLEN
  JMP VAFT
+
+* ================= CRT STATUS ==================
+* 2026-12-03, DECISIONS 8.26.  KEYS.md section 6 is
+* what the two characters mean; the library works
+* them out (TEXTDRV.S, TDKCHD and TDKDNE) and this
+* puts them where the program can see them.
+
+* ---- $9A KEYST item -----------------------------
+* CRT STATUS IS item: remember the item's address
+* and turn the Apple keys on.
+VKEYST JSR VOPD
+ LDA VMO2
+ STA VMKS
+ LDA VMO2+1
+ STA VMKS+1
+ LDA #1
+ STA KEYCMD
+ JMP VMLOOP
+
+* ---- VKEY: A = a key FROM KEY or a menu took ----
+* A, and nothing else, comes back as it was.  There
+* is no field to end here, so KEYTERM says what KIND
+* of key it was:
+*   '0' RETURN  '1' ESC  '2' TAB - as for a field
+*   '3' '4' '5' an Apple key was down - as for a field
+*   ' '         a character that can be typed
+*   '6'         any other key: an arrow, DELETE, or
+*               Control and a letter, which KEYCHAR
+*               names.  A COBOL program has no way to
+*               write $0B, and this is the way round it.
+VKEY LDX VMKS+1
+ BEQ VKEYX
+ PHA
+ JSR KEYCHRD
+ BCS VKEY9
+ LDX #$30
+ CMP #$0D
+ BEQ VKEY8
+ INX
+ CMP #$1B
+ BEQ VKEY8
+ INX
+ CMP #$09
+ BEQ VKEY8
+ LDX #$20
+ CMP #$7F
+ BEQ VKEY6
+ CMP #$20
+ BCS VKEY8
+VKEY6 LDX #$36
+ STX KEYTERM
+ JSR VKSGN
+ CMP #$20
+ BCS VKEY7
+ ORA #$40
+VKEY7 STA KEYCHAR
+ BRA VKEY9
+VKEY8 TXA
+ JSR KEYDONE
+VKEY9 JSR VKSTO
+ PLA
+VKEYX RTS
+
+* ---- VKSTO: the two characters -> the item ------
+* After every ACCEPT the operator answers.  Y is the
+* length typed and is kept; A and ZPT1 are not.
+VKSTO LDA VMKS+1
+ BEQ VKSX
+ PHY
+ STA ZPT1+1
+ LDA VMKS
+ STA ZPT1
+ LDY #0
+ LDA KEYTERM
+ STA (ZPT1),Y
+ INY
+ LDA KEYCHAR
+ JSR VKSGN
+ STA (ZPT1),Y
+ PLY
+VKSX RTS
+
+* ---- VKSGN: the arrows and DELETE as characters -
+* A program can write "3^" for Open-Apple and the up
+* arrow; it cannot write "3" and $0B.  v is small,
+* and KEYCHAR's letters are always capitals, so it is
+* never OA-V.
+VKSGN PHX
+ LDX #4
+VKSG1 CMP VKSGC,X
+ BEQ VKSG2
+ DEX
+ BPL VKSG1
+ PLX
+ RTS
+VKSG2 LDA VKSGS,X
+ PLX
+ RTS
+VKSGC DFB $08,$15,$0B,$0A,$7F
+VKSGS ASC '<>^v-'
 
 * ---- ACCEPT ... FROM PREFIX n -------------------
 * The prefix as text - /HD/DATA/ - into the item,
@@ -986,7 +1091,8 @@ VMN8A DEX
  BRA VMN8A
 VMN8B JSR BELL
  BRA VMN8
-VMN9 STA VMTXT
+VMN9 JSR VKEY
+ STA VMTXT
  LDA #1
  STA VMTLEN
  JMP VAFT

@@ -101,7 +101,7 @@ wants it.
 | `CURRENCY SIGN IS` | C + L | sets `PICCUR`, one byte, in `PICTURE.S` ✔ |
 | `DECIMAL-POINT IS COMMA` | C + L | swaps `PICDPT`/`PICCOM` in `PICTURE.S` ✔ |
 | `CLASS ... IS` | C | compiler — builds the table `CLASS.S` tests against. That table is now a defined thing: a 32-byte membership bitmap in the literal pool, read by class code 10 |
-| `CRT STATUS IS` | C | compiler — a pointer, and one store in the `ENTER` prologue to set `KEYCMD`. The runtime half exists: `KEYTERM`/`KEYCHAR` ✔ |
+| `CRT STATUS IS` | C | **built 2026-12-03** (DECISIONS 8.26) — `$9A KEYST item`, which keeps the pointer and sets `KEYCMD`; the VM copies `KEYTERM`/`KEYCHAR` after every `ACCEPT` ✔ |
 | `QUERY STATUS IS` | C | compiler — the same shape again, for `QSTAT`. See the query section below |
 | `CONSOLE IS` | C | compiler |
 | `INPUT-OUTPUT SECTION` | C | compiler |
@@ -215,7 +215,7 @@ expression evaluator in the *compiler*, but no new runtime and no new opcode.
 | `ACCEPT ... AT LINE n COLUMN n` | V + L | `DSACC` ✔ |
 | `ACCEPT ... FROM DATE / DAY / TIME` | V + L | **`DATIME.S`** — opcode `$85` traps today |
 | `ACCEPT ... FROM KEY` | V + L | one keystroke, no field, for menu loops. Needs opcode **`$87`**, free at the top of the screen block |
-| `ACCEPT ... ON EXCEPTION` / `END-ACCEPT` | G | tests `KEYTERM`, branches |
+| `ACCEPT ... ON EXCEPTION` / `END-ACCEPT` | G | not built: tests `KEYTERM`, branches. The `CRT STATUS` item does the same job |
 
 **Open-Apple and Solid-Apple are `CRT STATUS`, not new syntax.** The library
 half is built — `READMOD` reads the two switches inside every key wait, and

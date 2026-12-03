@@ -321,7 +321,8 @@ Three things the emitter does here that are worth copying elsewhere:
   is constant in the source, so it is constant in the code.
 
 `QUERY STATUS IS` in `SPECIAL-NAMES` is compile-time — a pointer resolved to an
-item and one store in the `ENTER` prologue, the same shape as `CRT STATUS IS`.
+item and one store in the `ENTER` prologue. `CRT STATUS IS` is read by the same
+routine and emits `$9A KEYST item`.
 
 ## 4. Fixups
 

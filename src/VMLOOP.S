@@ -24,7 +24,10 @@ VMLOOP LDA VMHLT
 * Without this the result of every program vanished
 * before it could be read (2026-11-07).  A fault has
 * already waited in VMDIE (VMHLT = 1).
-VMEND JSR VFCLALL
+* The Apple keys go off first: STOP RUN's own key,
+* and every prompt in the menu, want plain keys.
+VMEND STZ KEYCMD
+ JSR VFCLALL
  LDA VMHLT
  CMP #2
  BNE VMEND9

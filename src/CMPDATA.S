@@ -103,6 +103,7 @@ DD1P LDA #1
 DD9 JSR DDCLOS
  JSR FCRES
  JSR QSRES
+ JSR KSRES
  JSR DDENT
  LDA CMPERR
  BNE DDER2
@@ -767,26 +768,25 @@ FCTNO CLC
  RTS
 FCWSEL ASC 'SELECT'
 
-* ---- QSCL: QUERY STATUS IS name ----------------
-* The one SPECIAL-NAMES clause this pass reads.  It
-* names an item the DATA DIVISION has not declared
+* ---- QSCL: QUERY STATUS IS, CRT STATUS IS name --
+* The two SPECIAL-NAMES clauses that name an item.
+* CRT STATUS came 2026-12-03 (DECISIONS 8.26) and is
+* read the same way, into the second name slot.
+* Each names an item the DATA DIVISION has not declared
 * yet, so - like SELECT's KEY and STATUS - the name
 * is kept as text and looked up by QSRES when the
 * division closes.  Until 2026-11-07 nothing read it
 * at all: QSTITM stayed $FFFF and every QUERY
 * statement ran with no status item, so ON ERROR
 * fired with the status still reading 00.
-* out: C=1 if the word was QUERY (clause consumed)
-QSCL LDA TOKLEN
- CMP #5
- BNE QSNO
- LDX #0
-QSC1 LDA TOKBUF,X
- CMP QSWQ,X
- BNE QSNO
- INX
- CPX #5
- BCC QSC1
+* out: C=1 if the word was QUERY or CRT (clause
+*      consumed)
+* QSLOT is 0 for QUERY's name, 1 for CRT's.
+QSCL LDA #<QSWTAB
+ LDX #>QSWTAB
+ JSR WDLKAX
+ BCC QSNO
+ STA QSLOT
 * skip STATUS and IS, keep the first other word
 QSC2 JSR LEXNEXT
  BCS QSBAD
@@ -795,17 +795,22 @@ QSC2 JSR LEXNEXT
  BNE QSBAD
  JSR QSNOIS
  BCS QSC2
+ LDX QSLOT
  LDA TOKLEN
- STA QSNLEN
- TAX
- DEX
+ STA QSNLEN,X
+ LDY QSOFF,X
+ LDX #0
 QSC3 LDA TOKBUF,X
- STA QSNAM,X
- DEX
- BPL QSC3
+ STA QSNAM,Y
+ INY
+ INX
+ CPX TOKLEN
+ BCC QSC3
  SEC
  RTS
-QSBAD LDA #16
+* nothing follows: QUERY's is 16, CRT's is 52
+QSBAD LDX QSLOT
+ LDA QSERR,X
  STA CMPERR
  SEC
  RTS
@@ -839,31 +844,83 @@ QSNN CLC
 * ---- QSRES: the saved name -> QSTITM -----------
 * Error 15 if it names nothing, rather than the
 * silence that hid this for three months.
-QSRES LDA QSNLEN
- BEQ QSRX
+QSRES LDX #0
+ JSR QSFND
+ BCS QSRX
+ LDA SYMVAL
+ STA QSTITM
+ LDA SYMVAL+1
+ STA QSTITM+1
+QSRX RTS
+* ---- QSFND: slot X's name -> SYMVAL -------------
+* out: C=0 found; C=1 no name in the slot, or it is
+*      not a data item and CMPERR is 15
+QSFND LDA QSNLEN,X
+ BEQ QSFNX
  STA TOKLEN
- TAX
- DEX
-QSR1 LDA QSNAM,X
+ LDY QSOFF,X
+ LDX #0
+QSR1 LDA QSNAM,Y
  STA TOKBUF,X
- DEX
- BPL QSR1
+ INY
+ INX
+ CPX TOKLEN
+ BCC QSR1
  JSR SYMFIND
  BCS QSRE
  JSR SYMGET
  LDA SYKIND
  CMP #KDATA
  BNE QSRE
- LDA SYMVAL
- STA QSTITM
- LDA SYMVAL+1
- STA QSTITM+1
-QSRX RTS
+ CLC
+ RTS
 QSRE LDA #15
  STA CMPERR
+QSFNX SEC
  RTS
-QSWQ ASC 'QUERY'
+
+* ---- KSRES: the CRT STATUS name -> KEYST --------
+* $9A KEYST item goes out after the VALUE clauses,
+* so it runs before the first statement.  It is all
+* that turns the Apple keys on: a program with no
+* CRT STATUS has no KEYST and sees none of this.
+* THE ITEM MUST BE TWO CHARACTERS OF TEXT, or a
+* group of two: the interpreter stores the bytes and
+* does not look, so a PIC 99 - eight bytes of NUM8 -
+* or a PIC X would be a wreck.  Error 52.
+KSRES LDX #1
+ JSR QSFND
+ BCS KSRX
+ LDA SYMVAL
+ STA EMIT
+ STA EMWV
+ LDA SYMVAL+1
+ STA EMIT+1
+ STA EMWV+1
+ JSR EMDGET
+ LDA DTYP
+ BEQ KSR1
+ CMP #TGROUP
+ BNE KSRE
+KSR1 LDA DLENV
+ CMP #2
+ BNE KSRE
+ LDA DDECV
+ BNE KSRE
+ LDA #OKEYST
+ JMP EMOP1
+KSRE LDA #52
+ STA CMPERR
+KSRX RTS
+QSWTAB DFB 5
+ ASC 'QUERY'
+ DFB 3
+ ASC 'CRT'
+ DFB 0
 QSWS ASC 'STATUS'
-QSNLEN DFB 0
-QSNAM DS TOKMAX
+QSLOT DFB 0
+QSERR DFB 16,52
+QSOFF DFB 0,TOKMAX
+QSNLEN DFB 0,0
+QSNAM DS TOKMAX+TOKMAX
 

@@ -32,6 +32,10 @@ COLD1 STZ SYSPFX
 * lengths (DECISIONS 8.20)
  STZ ALENH
  STZ BLENH
+* and the Apple keys do not end an ACCEPT: RAM is
+* not zero at power-on, and nothing else cleared
+* this (DECISIONS 8.26)
+ STZ KEYCMD
  JSR CHK128
  BCS E128
  JSR CHK65

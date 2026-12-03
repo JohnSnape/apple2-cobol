@@ -214,6 +214,9 @@ ODISPPLN EQU $98
 * $99 FNAME: no operand - the ACCEPT after it is a
 * file name (2026-11-22, DECISIONS 8.11, PDAFN)
 OFNAME EQU $99
+* $9A KEYST: item word - the CRT STATUS item
+* (2026-12-03, DECISIONS 8.26, CMPDATA KSRES)
+OKEYST EQU $9A
 * $87 ACCA: line byte, column byte, dest word
 OACCA EQU $87
 * $85 ACCF: dest word, code byte (0 DATE, 1 TIME)

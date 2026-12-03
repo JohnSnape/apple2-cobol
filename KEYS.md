@@ -34,7 +34,7 @@ one that would have grown the first time anybody put work on that path.
 | | |
 |---|---|
 | `KEYMOD` `$0CA9` | bit7 Open-Apple, bit6 Solid-Apple, as they were at the keystroke |
-| `KEYCMD` `$0CAA` | 0 = the Apple keys are ignored; 1 = a modified key ends an ACCEPT |
+| `KEYCMD` `$0CAA` | 0 = the Apple keys are ignored; 1 = a modified key ends an ACCEPT. Cleared at startup, before each run, and when a run ends or fails |
 | `KEYTERM` `$0CAB` | how the last accept ended, as an ASCII digit |
 | `KEYCHAR` `$0CAC` | the command key itself, upper-cased, or a space |
 
@@ -56,8 +56,8 @@ routine in the library behaves exactly as it did before any of this existed**.
 That is the promise made to `FORMAT`, `EDIT`, `REPORT` and every program
 already written, and it is worth more than the feature.
 
-The compiler sets `KEYCMD` in the `ENTER` prologue when the program declared a
-`CRT STATUS` item. Declaring one is how a program says it is prepared to
+The compiler emits `$9A KEYST item` at the front of a program that declared a
+`CRT STATUS` item, and that instruction sets `KEYCMD`. Declaring one is how a program says it is prepared to
 handle a command key; a program that never mentions it can never be surprised
 by one.
 
@@ -107,10 +107,15 @@ the other bit does not exist.
 | `DSACC` | ends the field, `C=1` |
 | `SCRINP`'s `EDITFLD` | sets `TERM` = 2, which stops the form |
 
-A chord ends input **the way ESC does** — carry set, nothing accepted. That is
+A chord ends input **the way ESC does** — carry set, which tells a library
+caller to accept nothing. That is
 deliberate: a caller written before any of this existed tests only the carry,
 and reading an unhandled command as a cancel is the safe direction to be wrong
 in. A caller that cares looks at `KEYTERM`.
+
+**A COBOL `ACCEPT` keeps what was typed.** It always has, after ESC too. So
+after ESC or an Apple key the item holds whatever had been typed so far, and
+the program decides from the status whether to use it.
 
 `DSACC` also now distinguishes TAB from RETURN in `KEYTERM`, which it always
 could have and never did. Both still leave the carry clear.
@@ -137,6 +142,52 @@ could have and never did. Both still leave the carry clear.
            END-EVALUATE.
 ```
 
+| First character | How it ended |
+|---|---|
+| `"0"` | RETURN |
+| `"1"` | ESC |
+| `"2"` | TAB |
+| `"3"` | Open-Apple and the key in the second character |
+| `"4"` | Solid-Apple and that key |
+| `"5"` | both Apple keys and that key |
+| `"6"` | `FROM KEY` and `FROM MENU` only: an arrow, DELETE, or Control and the letter in the second character |
+| a space | `FROM KEY` and `FROM MENU` only: an ordinary character. The second is a space too |
+
+The second character is the key as a capital letter, or a space. The arrows
+and DELETE have signs of their own, since a program cannot write their codes
+in a literal:
+
+| | ← | → | ↑ | ↓ | DELETE |
+|---|---|---|---|---|---|
+| on its own | `"6<"` | `"6>"` | `"6^"` | `"6v"` | `"6-"` |
+| with Open-Apple | `"3<"` | `"3>"` | `"3^"` | `"3v"` | `"3-"` |
+
+The `v` is a small one. OA-V is `"3V"`, so the two are never confused.
+
+**When it is set.** After every `ACCEPT` the operator answers: a plain one,
+`AT`, `FROM KEY` and `FROM MENU`. `FROM DATE`, `TIME` and `PREFIX` leave it
+alone. Before the first `ACCEPT` it holds its own `VALUE`.
+
+**`FROM KEY` and the item it fills.** The item still gets the key itself, as
+typed. The status says what kind it was, so one `EVALUATE` sorts the commands
+from the typing:
+
+```cobol
+           ACCEPT KEYHIT FROM KEY.
+           EVALUATE KEY-STATUS
+               WHEN "  "  PERFORM TYPE-IT
+               WHEN "6^"  PERFORM UP-A-LINE
+               WHEN "4^"  PERFORM UP-A-PAGE
+               WHEN "3S"  PERFORM SAVE-IT
+           END-EVALUATE.
+```
+
+**Other control keys with an Apple key held** (OA-RETURN, OA-TAB)
+report the Apple key, and the second character is the key's own code.
+
+**The item** must be two characters of text, `PIC XX`, or a group of two
+bytes. Anything else is error 52, `CRT STATUS NEEDS A PIC XX ITEM`.
+
 **Acting on a command key needs nothing new.** `EVALUATE` is already in the
 subset and already lowers to compares and branches. The runtime's whole job is
 to deliver the two bytes; the dispatch is ordinary COBOL.
@@ -156,19 +207,17 @@ table and no reserved chord. Each tool defines its own — `EDIT` has `OA-G`,
 - It costs 149 bytes of library.
 - `KEYTEST.S` is the harness.
 
-**Layer 3, the language, is still not built.**
-- `CRT STATUS IS` in `SPECIAL-NAMES` is refused with error 50 (`CMPENV.S`).
-  It would cost a pointer at compile time, exactly what `FILE STATUS IS`
-  costs, plus one store in the `ENTER` prologue to set `KEYCMD`. So no
-  program can yet turn `KEYCMD` on.
-- `VACC` must copy `KEYTERM`/`KEYCHAR` into that item after every ACCEPT,
-  which is a few instructions in `VMSCRN.S`.
-- `ON EXCEPTION` / `END-ACCEPT` on ACCEPT is error 12 at the `ON`. It is
-  pure codegen.
+**Layer 3, the language, is built** (2026-12-03, DECISIONS 8.26).
+- `CRT STATUS IS` in `SPECIAL-NAMES` is read by `QSCL` in `CMPDATA.S`, which
+  also reads `QUERY STATUS IS`. It emits `$9A KEYST item`.
+- `VMSCRN.S` copies `KEYTERM` and `KEYCHAR` into the item after every
+  `ACCEPT` (`VKSTO`), and works out the two characters for `FROM KEY` and
+  `FROM MENU` (`VKEY`).
+- The tests are `progs/crt1.cob`, `crt2.cob` and `crt3.cob`. `EDITOR.cob` is
+  the program that uses all of it.
 
-**`ACCEPT ... FROM KEY` is built** (2026-11-11, `VAFK`). It takes one
-keystroke and does not show it. The Apple keys are not reported, because it
-reads the key and nothing else.
+**`ON EXCEPTION` / `END-ACCEPT` is not built.** It is error 12 at the `ON`.
+Testing the status item does the same job.
 
 ## 8. Two things the machine keeps for itself
 
@@ -356,7 +405,7 @@ Holding both Apple keys does nothing.
 - **A program's end** ("STOP RUN. (Press a Key)") and **a run-time error:**
   any key.
 - **`ACCEPT ... FROM KEY`:** one key, not shown, upper-cased under
-  `UPPERCASE ONLY`.
+  `UPPERCASE ONLY`. With a `CRT STATUS` item, the Apple keys too (§6).
 - **`ACCEPT ... FROM MENU`:** only the keys the menu's "x)" lines name, a
   letter in either case. Any other key rings the bell. A menu with no such
   line takes any key.

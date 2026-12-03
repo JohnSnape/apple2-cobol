@@ -136,8 +136,10 @@ DIVW DFB 8
 * WHAT IS REFUSED BY BEING LEFT OFF THE LIST:
 * LINKAGE, SCREEN, REPORT, LOCAL-STORAGE and
 * COMMUNICATION SECTION; I-O-CONTROL; CURRENCY SIGN,
-* DECIMAL-POINT IS COMMA, CLASS, CRT STATUS and the
-* mnemonic names (CONSOLE IS CRT).  CURRENCY SIGN
+* DECIMAL-POINT IS COMMA, CLASS and the mnemonic
+* names (CONSOLE IS CRT).  CRT STATUS is taken since
+* 2026-12-03, by QSCL before it gets here (CMPDATA).
+* CURRENCY SIGN
 * and DECIMAL-POINT are wanted - FIXLIST B - but
 * until they DO something, taking them would print
 * dollars and points under a program that asked for

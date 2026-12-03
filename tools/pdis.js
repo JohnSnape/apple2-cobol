@@ -30,6 +30,10 @@ const OPS = {
   0x86: ['NL', ''], 0x8A: ['DISPLN', 'L'],
 };
 OPS[0x99] = ['FNAME', ''];
+OPS[0x9A] = ['KEYST', 'W'];   // CRT STATUS (2026-12-03)
+OPS[0x59] = ['SZON', '']; OPS[0x5A] = ['SZCHK', '']; OPS[0x5B] = ['SZSKP', 'T'];
+OPS[0x17] = ['MOVD', 'WW']; OPS[0x82] = ['AT', 'BB']; OPS[0x85] = ['ACCF', 'WB']; OPS[0x87] = ['ACCA', 'BBW'];
+OPS[0x8B] = ['ERASE', 'B']; OPS[0x8F] = ['CASE', 'B'];
 for (let f = 0; f < 7; f++) OPS[0x90 + f] = [['OPEN', 'CLOSE', 'READ', 'WRITE', 'REWRITE', 'DELETE', 'START'][f], 'BWWWT'];
 const c = b.slice(H.codeoff, H.codeoff + H.codelen);
 let i = 0;

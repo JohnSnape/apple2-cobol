@@ -22,7 +22,7 @@
 * Every entry is a count byte and then the text, in
 * number order, so the walk is "skip A-1 strings".
 
-ERMAX EQU 51
+ERMAX EQU 52
 
 ERMSG CMP #ERMAX+1
  BCS ERM9
@@ -194,3 +194,7 @@ ERTAB DFB 25
 * stack holds sixteen (CMPDATA DDPUSH, 2026-11-22)
  DFB 27
  ASC 'OVER 16 GROUP LEVELS NESTED'
+* 52: CRT STATUS IS with no name, or an item that is
+* not two characters of text (CMPDATA KSRES, 12-03)
+ DFB 30
+ ASC 'CRT STATUS NEEDS A PIC XX ITEM'
