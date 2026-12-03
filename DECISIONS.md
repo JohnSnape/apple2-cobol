@@ -1406,7 +1406,8 @@ that was never booted; `EDITOR.OBJ` was compiled on a second copy. The four
 samples, the guide's sample sessions, its first program and the file browser
 were checked on that second copy. The disk before this is
 `COBOL800PD-before-crtstatus-2026-12-03.po`. The BETA guides describe the new
-disk. `COBOL32.po` and the COBOL.OS 800K disk are unchanged.
+disk. `COBOL32.po` is unchanged. The
+COBOL.OS 800K disk got its own build later that day (COBOLOS DECISIONS 6.23).
 
 **Seen in that test:** keys typed while EDITOR redraws after RETURN are lost,
 because the machine holds one key. The guide said to pause.
