@@ -365,6 +365,8 @@ URESULT BCC URDONE
  PLA
  CMP #$40
  BEQ URBAD
+ CMP #UESAME
+ BEQ URSAME
  PHA
  LDA #<UERR
  STA STRPTR
@@ -373,6 +375,13 @@ URESULT BCC URDONE
  JSR PUTS
  PLA
  JSR MHEXB
+ JSR GETK
+ RTS
+URSAME LDA #<USAME
+ STA STRPTR
+ LDA #>USAME
+ STA STRPTR+1
+ JSR PUTS
  JSR GETK
  RTS
 URBAD LDA #<UBADN
@@ -437,19 +446,28 @@ UCOPY LDA #<UPCPY
 UCPX RTS
 
 * ---- UFCOPY: FNBUF2 -> FNBUF1 -------------------
-* out: C=1 + A = the MLI error
+* out: C=1 + A = the MLI error, or UESAME
 * The type, aux type and access come across, so a
 * SYS file is still a SYS file loading at $2000.
-* The new file is made first: DESTROY (its error is
-* ignored - the file need not exist), CREATE, then
-* READ and WRITE through $6000-$9FFF, 16K a time -
-* the band under this overlay, which loads at $A000
-* (it was $7000-$AFFF while Utilities lived in
-* COBOL.SYSTEM and the whole band was free).
+* The source is opened FIRST.  ProDOS 8 will not open
+* a file that is already open, so when the copy's
+* name is the same file under another spelling -
+* CUST.DAT and 0/CUST.DAT, or the system disk given
+* as the turnkey volume - its OPEN says $50 and the
+* copy stops before anything is touched.  Until
+* 2026-12-05 the copy was DESTROYed first, and a copy
+* onto itself left an empty file.
+* Then the old copy, if there is one, is destroyed
+* and the new one made: CREATE, then READ and WRITE
+* through $6000-$9FFF, 16K a time - the band under
+* this overlay, which loads at $A000 (it was
+* $7000-$AFFF while Utilities lived in COBOL.SYSTEM
+* and the whole band was free).
 * UFPAT <> 0 patches the first block with the
 * turnkey name as it goes past: see UTURN.
 UFBUF EQU $6000
 UFMAX EQU $4000
+UESAME EQU $FE
 UFCOPY LDA #<FNBUF2
  STA UGIPRM+1
  LDA #>FNBUF2
@@ -459,8 +477,28 @@ UFCOPY LDA #<FNBUF2
  DA UGIPRM
  BCC UFC0
  RTS
-UFC0
+UFC0 LDA #<FNBUF2
+ LDX #>FNBUF2
+ LDY #>IOBUF2
+ JSR UFOPEN
+ BCC UFC0S
+ RTS
+UFC0S STA UFSREF
+* the copy's name: open = another file, which is
+* replaced; $50 = this very file
  LDA #<FNBUF1
+ LDX #>FNBUF1
+ LDY #>IOBUF3
+ JSR UFOPEN
+ BCS UFC0A
+ JSR UFCLOS
+ BRA UFC0B
+UFC0A CMP #$50
+ BNE UFC0B
+ LDA #UESAME
+ SEC
+ JMP UFCLS1
+UFC0B LDA #<FNBUF1
  STA UDPARM+1
  LDA #>FNBUF1
  STA UDPARM+2
@@ -479,14 +517,8 @@ UFC1 LDA UGIPRM+3,X
  JSR MLI
  DFB $C0
  DA UCRPRM
- BCS UFX
-* the source, then the copy
- LDA #<FNBUF2
- LDX #>FNBUF2
- LDY #>IOBUF2
- JSR UFOPEN
- BCS UFX
- STA UFSREF
+ BCS UFCLS1
+* the copy
  LDA #<FNBUF1
  LDX #>FNBUF1
  LDY #>IOBUF3
@@ -840,6 +872,8 @@ UERR DFB 14
  ASC 'ProDOS error $'
 UBADN DFB 13
  ASC 'Bad file name'
+USAME DFB 36
+ ASC 'That is the same file - nothing done'
 
 * ---- variables ----------------------------------
 UI DFB 0

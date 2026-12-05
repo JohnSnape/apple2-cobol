@@ -456,13 +456,25 @@ RMOPD1 CLC
  RTS
 
 * ---- RMPOS: (RMREC-1) * reclen -> RMMK ----------
-* out: C=1 if RMREC is 0, which is not a key
+* out: C=1 if RMREC is 0, which is not a key, or if
+* the record would lie in or past the last 64K of
+* what three bytes hold (see the end)
 *
 * Sixteen bits by sixteen, into TWENTY-FOUR, because
 * a ProDOS mark is three bytes and 1,000 records of
 * 80 is 80,000 - past what two bytes hold, and the
 * first place a relative file stops being arithmetic
 * you can do in your head.
+*
+* The multiply runs from the TOP bit of the key down:
+* shift the product left, then add the record length
+* if the key's bit is 1.  Done that way round, every
+* overflow shows as a carry out of the top byte, and
+* a carry means the record is past 16M.  Until
+* 2026-12-05 it ran from the bottom bit up and simply
+* lost the top byte, and key 16,385 of 1,024-byte
+* records came out as record 1, which a WRITE then
+* overwrote.
 RMPOS LDA RMREC
  ORA RMREC+1
  BNE RMP0
@@ -476,37 +488,40 @@ RMP0 SEC
  SBC #0
  STA RMML+1
  LDX RMIX
- LDA RMFCB0+RFLEN,X
- STA RMMD
- LDA RMFCB0+RFLEN+1,X
- STA RMMD+1
  LDA #0
- STA RMMD+2
  STA RMMK
  STA RMMK+1
  STA RMMK+2
  LDY #16
-RMP1 LDA RMML
- AND #1
- BEQ RMP2
+RMP1 ASL RMMK
+ ROL RMMK+1
+ ROL RMMK+2
+ BCS RMPBIG
+ ASL RMML
+ ROL RMML+1
+ BCC RMP2
  CLC
  LDA RMMK
- ADC RMMD
+ ADC RMFCB0+RFLEN,X
  STA RMMK
  LDA RMMK+1
- ADC RMMD+1
+ ADC RMFCB0+RFLEN+1,X
  STA RMMK+1
- LDA RMMK+2
- ADC RMMD+2
- STA RMMK+2
-RMP2 ASL RMMD
- ROL RMMD+1
- ROL RMMD+2
- LSR RMML+1
- ROR RMML
- DEY
+ BCC RMP2
+ INC RMMK+2
+ BEQ RMPBIG
+RMP2 DEY
  BNE RMP1
- CLC
+* The record must also END inside three bytes.  A
+* record is at most 1,024 bytes, so any record that
+* starts below $FF0000 ends well inside; refusing the
+* last 64K costs nothing a 32M ProDOS volume could
+* hold in one file anyway.  CMP #$FF sets the carry
+* only when the top byte is $FF.
+ LDA RMMK+2
+ CMP #$FF
+ RTS
+RMPBIG SEC
  RTS
 
 * ---- RMINF: is the record inside the file? ------
@@ -818,7 +833,6 @@ RMDSPA DFB 1
 * ================= VARIABLES ====================
 RMIX DFB 0
 RMMK DFB 0,0,0
-RMMD DFB 0,0,0
 RMML DFB 0,0
 RMT DFB 0,0,0
 RMDBYT DFB $FF

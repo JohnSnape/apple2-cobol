@@ -417,7 +417,12 @@ DNEW LDA #<MNEW
  CMP #$59
  BEQ DNW1
  RTS
-DNW1 LDA #0
+DNW1 JSR ENEWP
+ JMP EDFULL
+* ---- ENEWP: an empty, untitled program ----------
+* DNEW's work without the question; DOPEN uses it
+* too, when a disk fault stops an Open half way.
+ENEWP LDA #0
  STA LDIRTY
  STA CURLIN
  STA CURLIN+1
@@ -437,8 +442,7 @@ DNW1 LDA #0
 * to UNTITLED - keeping the last name there would
 * invite a save over the wrong file.  EDFULL
 * repaints row 0, so the name change shows at once.
- JSR ERSTNM
- JMP EDFULL
+ JMP ERSTNM
 
 * ---- ERSTNM: EDNAME <- 'UNTITLED' ---------------
 * Copies the length byte and eight characters; the

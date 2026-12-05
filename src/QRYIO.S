@@ -321,12 +321,19 @@ QOP6A CMP #$01
  CMP #$05
  BEQ QOPOR
  JMP QOPBAD
+* A connector follows the condition it joins (QCM3),
+* and that condition is already counted: it belongs
+* at QNCOND-1.  Until 2026-12-05 it went to QNCOND,
+* one condition late, so A AND B OR C reopened as
+* A AND B AND C.
 QOPAND LDX QNCOND
+ DEX
  LDA #0
  STA QCCON,X
  INC QPC
  JMP QOP6
 QOPOR LDX QNCOND
+ DEX
  LDA #1
  STA QCCON,X
  INC QPC

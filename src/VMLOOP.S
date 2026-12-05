@@ -47,7 +47,9 @@ VMEND9 RTS
 * $0E50 and said 41, already open, and every WRITE
 * after it failed (2026-11-07).  VFINIT empties both
 * at the start of a run; VFCLALL, on the way out by
-* STOP RUN or by a fault, closes any file the
+* STOP RUN (VMEND) or by a fault (VMDIE, since
+* 2026-12-05 - before that a fault skipped it and
+* left the files open), closes any file the
 * program left open, so it cannot leak into the
 * next one.
 * It also clears CGWARN, CONGETLN's beep point: the

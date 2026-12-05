@@ -510,7 +510,20 @@ DOP1 JSR EPRDST
  BEQ DOP4
  PHA
  JSR EPCLOS
- PLA
+* The lines read so far have already replaced the
+* first lines of the program that was here, and the
+* rest of it is still behind them: keeping that
+* mixture, under either name, would let a save
+* write it over a good file.  So once anything has
+* been stored the editor starts again, empty and
+* UNTITLED, and says what went wrong (2026-12-05).
+* A fault before the first line leaves the old
+* program untouched, and it stays.
+ LDA OLINE
+ ORA OLINE+1
+ BEQ DOP1E
+ JSR ENEWP
+DOP1E PLA
  JMP DOPER
 DOP1A LDA EPRWPM+6
  ORA EPRWPM+7

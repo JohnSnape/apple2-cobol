@@ -16,6 +16,10 @@ VMRUN TSX
  STZ VMCC
  STZ VMRSP
  STZ VMESP
+* the file slots are emptied before anything can
+* fault, so VMDIE's VFCLALL only ever sees this
+* run's files (2026-12-05)
+ JSR VFINIT
 * no CRT STATUS until KEYST says so (VMSCRN)
  STZ KEYCMD
  STZ VMKS+1
@@ -54,7 +58,6 @@ VMRUN TSX
 * printed its answer at column 56 of the "Program to
 * run?" line, 2026-11-07).
  JSR CONCLR
- JSR VFINIT
 * The edit engine keeps its currency sign, decimal
 * point and comma in three bytes that PICINIT sets.
 * Nothing in the VM called it, so every edited

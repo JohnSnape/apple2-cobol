@@ -18,11 +18,21 @@ VBAD LDA #<MOPC
 * an instruction we are abandoning.  The stack
 * pointer saved at entry is the only thing that
 * gets us out cleanly.
-VMDIE STA STRPTR
- STX STRPTR+1
+* The program's files are closed first, before the
+* message and its key: a fault used to come back to
+* the menu with them open, VFINIT forgot them at the
+* next run, and whatever ProDOS still held for them
+* never reached the disk (2026-12-05).
+VMDIE STA VMDMSG
+ STX VMDMSG+1
  STZ KEYCMD
  LDX VMSTK
  TXS
+ JSR VFCLALL
+ LDA VMDMSG
+ STA STRPTR
+ LDA VMDMSG+1
+ STA STRPTR+1
  JSR CONCR
  JSR CONPUTS
  JSR CONCR
@@ -322,4 +332,6 @@ VMNT1 DFB 0
 VMNL DFB 0
 VMNI DFB 0
 VMNKEY DS 24
+* VMDIE's message while it closes the files
+VMDMSG DS 2
 VMSIZE EQU *

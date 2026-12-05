@@ -1474,3 +1474,67 @@ joystick with its buttons held, and the boot-time clear on its own.
 **A new test driver, `tools/emu/awq.ps1`,** posts keys to AppleWin's own window.
 It needs neither the focus nor the clipboard, so it can run while the user is
 working. `aw.ps1` needs both.
+
+### 8.27 Six ways to lose data, closed (2026-12-05)
+
+Found while the two books were being written, each by reading the source, and
+fixed at the user's request ("fix the data-loss bugs").
+
+- **COPY onto itself erased the file** (UTILD `UFCOPY`). It destroyed the
+  target, then created it, then read the source, which by then was the empty
+  new file. `0/` and `/COBOL/...` spellings of the same name did the same.
+  COPY now opens the source, then tries to open the target's name as well.
+  ProDOS refuses to open a file twice with `$50`, which is how the same file
+  is told apart from a different one under any spelling. It then says
+  `That is the same file - nothing done`, and nothing is touched. Only then
+  is the old target destroyed. Costs nothing per copy: the second OPEN is
+  closed again at once.
+- **A turnkey disk made onto the system disk itself** (volume `/COBOL`) went
+  through the same COPY. It now stops at the first file, `PRODOS`, with the
+  same message.
+- **A run-time stop left the program's files open** (`VMDIE`). The next run's
+  `VFINIT` forgot them, so what ProDOS still held in their buffers never
+  reached the disk. `VMDIE` now runs `VFCLALL` before it shows the message (the
+  message pointer is kept in `VMDMSG` while it does), and `VMRUN` calls
+  `VFINIT` before the object's header check rather than after `CONCLR`, so the
+  table is always this run's.
+- **FORMAT's delete moved the names off their fields** (`DELIDX`). Every table
+  shifted except `ENAMES`, so the field after the deleted one took the deleted
+  one's name. The new `SHIFTN` shifts the 10-byte names too.
+- **QUERY saved AND/OR one condition late** (`QOPAND`/`QOPOR`). The save
+  writes a condition's connector after it (postfix); the reader put each one at
+  `QNCOND`, which by then counted that condition, so `A AND B OR C` came back as
+  `A AND B AND C`. Now `QNCOND-1`.
+- **EDIT kept half a program after a disk fault during Open** (`DOP1`). The
+  lines read had replaced the start of the old program, and its tail was still
+  behind them, under its name. Once any line is stored, a fault now leaves the
+  editor empty and UNTITLED (`ENEWP`, DNEW's work without the question). A fault
+  before the first line leaves the old program alone.
+- **A record past 16M overwrote record 1** (RECMAN `RMPOS`). The product
+  `(key-1) x length` lost its top byte, so key 16,385 of 1,024-byte records
+  was written at mark 0. The multiply now runs from the top bit of the key
+  down, where every overflow shows as a carry, and a record starting at or
+  past `$FF0000` is refused. A WRITE there gets INVALID KEY with status 23.
+
+**Trade-offs taken:** COBOL.LIB has 19 bytes spare now. The first version of the
+RMPOS check (a fourth byte on both numbers) put it 48 over; the top-down
+multiply is shorter than the original. A file can no longer grow into the last
+64K of what a ProDOS mark holds, which no 32M volume could fill in one file
+anyway.
+
+**Tested in AppleWin** (ProDOS build, a copy of `COBOL800PD.po`): COPY onto itself
+by the same name, by `/COBOL/...`, and by a relative name, all refused; a normal
+COPY still works; a turnkey disk to `/COBOL` stops at `PRODOS` and the disk is
+intact; a program that writes three records then stops with `Subscript out of
+range`, and a second program reads record 3 back; key 16,385 refused with 23 and
+record 1 unchanged (`BIG.DAT` stays 1,024 bytes); FORMAT: three fields, delete
+the middle one, the export names `F-ONE` and `F-THREE` with the right labels and
+lengths; QUERY: `A AND B OR C` saved, cleared, reopened as `A AND B OR C`; EDIT
+opens MEDIA and OA-N still resets; FINANCE compiles and runs. **Not tested:** the
+EDIT disk-fault path itself (no way to make ProDOS fail a READ half way through
+a file in the emulator), a real machine, a Merlin 8 build, the full regression,
+and the COBOL.OS fork, which shares this code and has not had these fixes.
+
+**On the beta disk:** `COBOL800PD.po` got all eleven system files of this build
+on 2026-12-05. The disk before is `COBOL800PD-before-dataloss-2026-12-05.po`.
+`COBOL32.po` and the COBOL.OS disks are unchanged.

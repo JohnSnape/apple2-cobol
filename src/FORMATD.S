@@ -779,6 +779,7 @@ DELIDX LDA FCOUNT
  STA ZPWORK+1
  JSR SHIFTB
  JSR SHIFTL
+ JSR SHIFTN
  DEC FCOUNT
  JSR RECALC
  RTS
@@ -838,6 +839,53 @@ SHL1 CPY NB
  INY
  JMP SHL1
 SHLD RTS
+
+* ---- SHIFTN: shift ENAMES 10-byte records ----
+* The COBOL names move with the rest.  Until
+* 2026-12-05 they did not, and deleting a field left
+* every field after it with its neighbour's name -
+* saved in the .DCT and exported in the snippet.
+SHIFTN LDA FIDX
+ ASL
+ STA DTMP
+ ASL
+ ASL
+ CLC
+ ADC DTMP
+ CLC
+ ADC #<ENAMES
+ STA ZPT1
+ LDA #>ENAMES
+ ADC #0
+ STA ZPT1+1
+ CLC
+ LDA ZPT1
+ ADC #10
+ STA ZPT2
+ LDA ZPT1+1
+ ADC #0
+ STA ZPT2+1
+ SEC
+ LDA FCOUNT
+ SBC #1
+ SEC
+ SBC FIDX
+ BEQ SHND
+ ASL
+ STA NB
+ ASL
+ ASL
+ CLC
+ ADC NB
+ STA NB
+ LDY #0
+SHN1 CPY NB
+ BCS SHND
+ LDA (ZPT2),Y
+ STA (ZPT1),Y
+ INY
+ BRA SHN1
+SHND RTS
 
 * ---- RECALC: rebuild recoffs + RECTOT ----
 RECALC LDA #0
