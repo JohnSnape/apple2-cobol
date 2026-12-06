@@ -352,6 +352,9 @@ UPR1 LDA #64
  JMP GETLN80
 
 * ---- URESULT: report what the MLI said ----------
+* UFCOPY's code for a copy onto itself: not an MLI
+* error, and defined here, before its first use
+UESAME EQU $FE
 URESULT BCC URDONE
  PHA
  LDA #16
@@ -467,7 +470,6 @@ UCPX RTS
 * turnkey name as it goes past: see UTURN.
 UFBUF EQU $6000
 UFMAX EQU $4000
-UESAME EQU $FE
 UFCOPY LDA #<FNBUF2
  STA UGIPRM+1
  LDA #>FNBUF2

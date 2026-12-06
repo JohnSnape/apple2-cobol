@@ -1532,8 +1532,14 @@ the middle one, the export names `F-ONE` and `F-THREE` with the right labels and
 lengths; QUERY: `A AND B OR C` saved, cleared, reopened as `A AND B OR C`; EDIT
 opens MEDIA and OA-N still resets; FINANCE compiles and runs. **Not tested:** the
 EDIT disk-fault path itself (no way to make ProDOS fail a READ half way through
-a file in the emulator), a real machine, a Merlin 8 build, the full regression,
-and the COBOL.OS fork, which shares this code and has not had these fixes.
+a file in the emulator), a real machine, a Merlin 8 build, and the full regression.
+The COBOL.OS fork had the same bugs; its DECISIONS 6.24 (the same day)
+carries these fixes there and tests them under COBOL.OS.
+
+**Later the same day:** `fwdref.js` found `UESAME EQU $FE` below
+`URESULT`, its first use, which Merlin 8 refuses (Merlin32 does not). The
+EQU now sits above `URESULT`; the object is byte for byte the same, so the
+beta disk needed nothing.
 
 **On the beta disk:** `COBOL800PD.po` got all eleven system files of this build
 on 2026-12-05. The disk before is `COBOL800PD-before-dataloss-2026-12-05.po`.
