@@ -50,13 +50,25 @@ It is developed and tested in [AppleWin](https://github.com/AppleWin/AppleWin).
 It also runs on [COBOL.OS](https://github.com/JohnSnape/cobol-os), a small
 ProDOS-compatible kernel written for it. COBOL.OS handles the ProDOS calls this
 system uses, on SmartPort devices only. It is published as a repository of its
-own; the build of COBOL SYSTEM for it is not published yet.
+own. The source of the COBOL.OS build of COBOL SYSTEM isn't published, but a
+disk image of it is on the cobol-os
+[Releases](https://github.com/JohnSnape/cobol-os/releases) page.
 
 ## Status
 
-**This is a work in progress, not a release.** No disk image is provided. To
-run it, you build it and put it on a ProDOS volume of your own, together with
-ProDOS 8, which isn't included.
+**This is a work in progress.** A disk image is available on the
+[Releases](https://github.com/JohnSnape/apple2-cobol/releases) page, but there
+is no guarantee that it is stable or that it works. It has been tested only
+in AppleWin. Keep copies of any programs and data you care about.
+
+`COBOL-SYSTEM-ProDOS-800K.po` is an 800K ProDOS volume that boots straight
+into COBOL SYSTEM, with the sample programs and procedure files. Boot it from
+a 3.5" drive or a hard-disk slot. ProDOS 8 (version 2.4.3) is on the disk so
+that it boots. ProDOS is not part of this project and is not covered by its
+licence.
+
+You can also build the system yourself and put it on a ProDOS volume of your
+own: see [Building](#building).
 
 These files say what works and what doesn't:
 - [`DECISIONS.md`](../DECISIONS.md): what was decided, and why;
